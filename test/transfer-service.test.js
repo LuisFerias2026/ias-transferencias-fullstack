@@ -133,6 +133,25 @@ test('una cotización vencida se rechaza sin modificar saldos', () => {
   db.close();
 });
 
+test('la limpieza de cotizaciones vencidas conserva cotizaciones posteriores aún vigentes', () => {
+  const db = fixture();
+  const user = authenticate('demo-marta');
+  const input = { cuentaOrigen: '40011223345', cuentaDestino: '40055667788', monto: 100_000, descripcion: '' };
+  const start = new Date('2026-12-01T12:00:00.000Z');
+  const expiredQuote = quoteTransfer(db, user, input, start);
+  const activeQuote = quoteTransfer(db, user, input, new Date(start.getTime() + 60_000));
+
+  assert.throws(
+    () => executeTransfer(db, user, { ...input, cotizacionId: expiredQuote.cotizacionId }, 'expired-heap-quote-01', new Date(start.getTime() + 120_001)),
+    (error) => error instanceof AppError && error.code === 'COTIZACION_VENCIDA'
+  );
+  assert.equal(
+    executeTransfer(db, user, { ...input, cotizacionId: activeQuote.cotizacionId }, 'active-heap-quote-02', new Date(start.getTime() + 120_001)).estado,
+    'APLICADA'
+  );
+  db.close();
+});
+
 test('un fallo al registrar revierte débitos, créditos y consumo de cotización', () => {
   const db = fixture();
   const user = authenticate('demo-marta');
