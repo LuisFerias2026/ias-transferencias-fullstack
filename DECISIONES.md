@@ -38,7 +38,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado (15:5
 - **Contexto:** GMF exento depende del acumulado mensual; la tabla de referencia tiene 38,2 millones de filas y la consulta v1 transforma la columna de fecha.
 - **Alternativas consideradas:** `TO_CHAR` por fila (no aprovecha índice); suma por rango en índice compuesto (sin duplicación, pero costosa con un mes de 200.000 filas); resumen diario actualizado transaccionalmente (lectura pequeña, requiere consistencia/reconciliación).
 - **Decisión:** resumir débitos aplicados por cuenta y fecha Colombia mediante trigger dentro de la transacción; consultar el resumen para el mes.
-- **Por qué:** el primer benchmark dio p95 1.143,2 ms con 200.000 movimientos y 50 solicitudes simultáneas, sobre el objetivo. La medición final con resumen dio 141,3 ms en cotización y 31,8 ms en ejecución bajo la misma carga.
+- **Por qué:** el primer benchmark dio p95 1.143,2 ms con 200.000 movimientos y 50 solicitudes simultáneas, sobre el objetivo. La última medición con resumen dio 277,0 ms en cotización y 60,5 ms en ejecución bajo la misma carga.
 - **Consecuencias y trade-offs:** el trigger mantiene consistencia atómica; el resumen es estado derivado y requiere reconciliación ante cargas externas o cambios/deletes. Un ledger productivo debe definir backfills y reconciliación.
 - **Dónde se ve:** `src/db.js`, `src/transfer-service.js`, `scripts/bench.js` e `INCIDENTE.md`.
 
@@ -93,7 +93,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado (15:5
 - **Alternativas consideradas:** afirmar que está optimizado (sin evidencia); benchmark reproducible con semilla y concurrencia controlada (toma tiempo, ofrece medición verificable); carga externa distribuida (no necesaria para corte local).
 - **Decisión:** añadir script reproducible (`scripts/bench.js`) que mide cotización y ejecución con concurrencia 50, y documentar entorno y resultado.
 - **Por qué:** el rendimiento es un requisito explícito y la consulta lenta fue causa del incidente.
-- **Consecuencias y trade-offs:** el resultado local no representa producción. En Node 22.23.5/Windows, 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint, el p95 medido fue 141,3 ms en cotización y 31,8 ms en ejecución; antes del resumen, cotización dio 1.143,2 ms.
+- **Consecuencias y trade-offs:** el resultado local no representa producción. En Node 22.23.5/Windows, 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint, el último p95 medido fue 277,0 ms en cotización y 60,5 ms en ejecución; antes del resumen, cotización dio 1.143,2 ms.
 - **Dónde se ve:** script de benchmark y `README.md`.
 
 ### D-10 Cotización de un solo uso
