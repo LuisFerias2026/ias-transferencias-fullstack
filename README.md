@@ -13,7 +13,7 @@ Corte vertical demostrativo para cotizar y ejecutar transferencias entre cuentas
 - `npm run a11y` ejecuta axe-core contra el formulario (WCAG 2.0/2.1/2.2 A y AA).
 - `npm run bench` genera 200.000 movimientos y mide 250 solicitudes por endpoint en lotes de 50 concurrentes.
 
-La base de datos se crea en `data/ias.sqlite`; se cambia con `DB_PATH`. Cotizar no escribe en SQLite: el id opaco y sus claims viven en memoria del proceso durante 120 s; tras reinicio o cambio de instancia, solicita otra cotización.
+La base de datos se crea en `data/ias.sqlite`; se cambia con `DB_PATH`. Cotizar no escribe en SQLite: el id opaco y sus claims viven en memoria del proceso durante 120 s; el min-heap limpia expiraciones sin recorrer el mapa entero. Tras reinicio o cambio de instancia, solicita otra cotización.
 
 ### Integración real de autenticación (no implementada)
 
@@ -40,7 +40,7 @@ Node.js 22, HTTP nativo, SQLite (`node:sqlite`) y HTML/CSS/JavaScript en un solo
 
 `npm test` es el comando único de pruebas automatizadas. Axe reportó cero violaciones en 21 reglas. Los pares de contraste principales se calcularon manualmente y pasan AA, con mínimo 4,78:1; JSDOM advierte que no implementa canvas, y la revisión manual con lector de pantalla sigue pendiente.
 
-Último benchmark local: 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint. Cotización p50 132,4 ms, p95 277,0 ms, p99 281,5 ms; ejecución p50 51,6 ms, p95 60,5 ms, p99 63,7 ms. Antes del resumen diario, cotización dio p95 1.143,2 ms. El resultado depende del equipo y no es una garantía de producción.
+Benchmark 4-dic-2026, Node 22.23.5/Windows: tres corridas con 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint. p95 cotización mediana 370,4 ms (rango 146,3-370,9); ejecución mediana 97,1 ms (rango 41,8-106,1). Todas cumplen 800 ms. Antes del resumen diario, cotización dio p95 1.143,2 ms. Resultados locales variables, no garantía de producción.
 
 ## Documentación de evaluación
 

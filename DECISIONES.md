@@ -1,6 +1,6 @@
 # Registro de decisiones — DS-FS-20261119-jxjo
 
-Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado (15:52:32 fue cierre de una sesión de trabajo, no hora de entrega confirmada)
+Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 
 ## Supuestos
 
@@ -38,7 +38,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado (15:5
 - **Contexto:** GMF exento depende del acumulado mensual; la tabla de referencia tiene 38,2 millones de filas y la consulta v1 transforma la columna de fecha.
 - **Alternativas consideradas:** `TO_CHAR` por fila (no aprovecha índice); suma por rango en índice compuesto (sin duplicación, pero costosa con un mes de 200.000 filas); resumen diario actualizado transaccionalmente (lectura pequeña, requiere consistencia/reconciliación).
 - **Decisión:** resumir débitos aplicados por cuenta y fecha Colombia mediante trigger dentro de la transacción; consultar el resumen para el mes.
-- **Por qué:** el primer benchmark dio p95 1.143,2 ms con 200.000 movimientos y 50 solicitudes simultáneas, sobre el objetivo. La última medición con resumen dio 277,0 ms en cotización y 60,5 ms en ejecución bajo la misma carga.
+- **Por qué:** el primer benchmark dio p95 1.143,2 ms con 200.000 movimientos y 50 solicitudes simultáneas, sobre el objetivo. Tres corridas el 4-dic-2026 en Node 22.23.5/Windows dieron mediana p95 370,4 ms en cotización (rango 146,3-370,9) y 97,1 ms en ejecución (rango 41,8-106,1).
 - **Consecuencias y trade-offs:** el trigger mantiene consistencia atómica; el resumen es estado derivado y requiere reconciliación ante cargas externas o cambios/deletes. Un ledger productivo debe definir backfills y reconciliación.
 - **Dónde se ve:** `src/db.js`, `src/transfer-service.js`, `scripts/bench.js` e `INCIDENTE.md`.
 
@@ -48,7 +48,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado (15:5
 - **Alternativas consideradas:** recalcular y cobrar el valor nuevo (simple, viola requisito); enviar únicamente monto/cuentas (fácil de alterar y no vincula cotización); token autocontenido firmado (integridad, pero su contenido base64 deja datos financieros legibles); id aleatorio opaco en memoria del proceso (sin escritura persistente, pero se invalida con reinicio y no se comparte entre instancias).
 - **Decisión:** usar id aleatorio opaco con TTL de 120 s y claims en memoria del servidor; revalidar usuario, cuentas, monto y costo vigente dentro de la transacción y rechazar la cotización desactualizada.
 - **Por qué:** conserva integridad del total frente a cambios de saldo y operaciones concurrentes.
-- **Consecuencias y trade-offs:** no se escribe en SQLite al cotizar; tras reinicio o en otra instancia, el cliente debe solicitar nueva cotización. La tabla de hashes consumidos requiere retención; no se guarda el contenido financiero en el navegador.
+- **Consecuencias y trade-offs:** no se escribe en SQLite al cotizar; tras reinicio o en otra instancia, el cliente debe solicitar nueva cotización. Un min-heap de expiraciones evita recorrer todas las cotizaciones por request. La tabla de hashes consumidos requiere retención; no se guarda el contenido financiero en el navegador.
 - **Dónde se ve:** `src/db.js`, `src/transfer-service.js`; tests de cotización vencida, opaca y desactualizada en `test/transfer-service.test.js`.
 
 ### D-05 Idempotencia independiente del request id
@@ -58,7 +58,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado (15:5
 - **Decisión:** exigir `Idempotency-Key` por intento lógico, reutilizarla al reintentar y guardar resultado único con transferencia en la misma transacción.
 - **Por qué:** la identidad del transporte no representa la intención de pago.
 - **Consecuencias y trade-offs:** se amplía el contrato propuesto; las claves deben tener alcance, vigencia y política de colisión documentados.
-- **Dónde se ve:** API, esquema, `client.test.js` y `http.test.js`; se prueba el reintento con la misma clave y dos confirmaciones HTTP simultáneas.
+- **Dónde se ve:** API, esquema, `client.test.js` y `http.test.js`; se prueba el reintento con la misma clave y dos peticiones HTTP paralelas. El servicio síncrono en un proceso las serializa, no prueba carreras entre procesos/instancias.
 
 ### D-06 Transacción serializable a nivel de cuenta
 - **Tema:** datos / concurrencia
@@ -67,7 +67,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado (15:5
 - **Decisión:** validar y actualizar ambas cuentas, registrar movimiento y guardar idempotencia en una sola transacción de escritura; abortar si no se actualizan exactamente las cuentas esperadas.
 - **Por qué:** no permitir saldo negativo, crédito sin débito ni débito sin registro.
 - **Consecuencias y trade-offs:** contención de escritura en SQLite; medir 50 concurrentes y documentar el límite de esta base para producción.
-- **Dónde se ve:** `src/transfer-service.js` (ejecución dentro de `BEGIN IMMEDIATE`); tests HTTP concurrente y rollback forzado en `test/`.
+- **Dónde se ve:** `src/transfer-service.js` (ejecución dentro de `BEGIN IMMEDIATE`); tests de saldo obsoleto y HTTP paralelas/rollback en `test/`. El adaptador SQLite síncrono de un proceso no demuestra exclusión distribuida.
 
 ### D-07 Datos sensibles y autenticación simulada
 - **Tema:** seguridad / privacidad
@@ -93,7 +93,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado (15:5
 - **Alternativas consideradas:** afirmar que está optimizado (sin evidencia); benchmark reproducible con semilla y concurrencia controlada (toma tiempo, ofrece medición verificable); carga externa distribuida (no necesaria para corte local).
 - **Decisión:** añadir script reproducible (`scripts/bench.js`) que mide cotización y ejecución con concurrencia 50, y documentar entorno y resultado.
 - **Por qué:** el rendimiento es un requisito explícito y la consulta lenta fue causa del incidente.
-- **Consecuencias y trade-offs:** el resultado local no representa producción. En Node 22.23.5/Windows, 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint, el último p95 medido fue 277,0 ms en cotización y 60,5 ms en ejecución; antes del resumen, cotización dio 1.143,2 ms.
+- **Consecuencias y trade-offs:** el resultado local no representa producción y varía entre corridas; se reportan mediana y rango para evitar presentar una sola cifra como estable. SQLite no demuestra capacidad de producción.
 - **Dónde se ve:** script de benchmark y `README.md`.
 
 ### D-10 Cotización de un solo uso
@@ -111,7 +111,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado (15:5
 - **Alternativas consideradas:** cierre sin aviso (cumple la política literal, falla WCAG 2.2.1 y expulsa a la mayoría del público objetivo); aviso antes del cierre con opción de seguir (cumple 2.2.1 y la política); desactivar el cierre (incumple la política).
 - **Decisión:** mantener los 120 s, avisar 30 s antes con opción accesible para continuar y bloquear al vencer. Si el resultado de una confirmación quedó incierto, conservar clave/cuerpo en memoria y advertir revisar movimientos antes de volver a transferir.
 - **Por qué:** la política es del banco; la implementación actual no es suficiente para WCAG 2.2.1 AA ni para el público descrito.
-- **Consecuencias y trade-offs:** al expirar no se persiste información ni se reintenta automáticamente; el usuario debe verificar movimientos. El temporizador de cliente es una simulación y una sesión real debe expirar también en el servidor.
+- **Consecuencias y trade-offs:** al expirar no se persiste información ni se reintenta automáticamente; el usuario debe verificar movimientos. El temporizador solo bloquea el cliente del prototipo; no existe sesión server-side que expire. Producción debe revocar/expirar token y sesión en servidor.
 - **Dónde se ve:** `public/app.js` (`expireSession`, temporizador) y `public/index.html`.
 
 ## Lo que dejé fuera y por qué
