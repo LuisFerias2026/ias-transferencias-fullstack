@@ -41,7 +41,6 @@ El flujo es navegador -> servidor HTTP -> servicios de aplicación -> reglas de 
 - `cuentas`: número (11 dígitos), tipo, titular, tipo y número de documento, saldo entero, estado y bandera de exención.
 - `transferencias`: id, cuentas origen/destino, monto, GMF, total debitado, descripción, fecha UTC/Colombia, estado y clave idempotente.
 - `debitos_diarios`: resumen por cuenta y fecha Colombia, actualizado por trigger en la misma transacción de cada movimiento aplicado.
-- `cotizaciones`: claims y vencimiento guardados en el servidor bajo SHA-256 del id aleatorio entregado al cliente.
 - `cotizaciones_usadas`: hash de cada cotización consumida, con clave primaria para impedir su reutilización.
 - Índice para movimientos por origen y fecha (`cuenta_origen`, `fecha_hora`); índice único para clave idempotente.
 - Los datos de prueba se cargan con script repetible. La generación de 200.000 o más movimientos de rendimiento se mantiene separada de la semilla funcional.
@@ -58,7 +57,7 @@ Montos se almacenan como enteros en pesos. El acumulado mensual consulta el resu
 4. Verificar saldo para monto + GMF.
 5. Devolver totales, saldo proyectado, titular abreviado y cuenta enmascarada; generar un id aleatorio opaco de corta vigencia y guardar sus datos solo en el servidor.
 
-La cotización no modifica saldos ni escribe en SQLite; mantiene sus claims temporalmente en memoria del proceso. La ejecución debe comprobar que la cotización presentada corresponde al usuario, a las cuentas y al monto confirmados, y que sigue vigente. Si una operación concurrente cambia el GMF o el saldo, se rechaza como cotización vencida/desactualizada y se solicita cotizar de nuevo: nunca se debita un total distinto al confirmado.
+La cotización no modifica saldos ni escribe en SQLite; mantiene sus claims temporalmente en memoria del proceso. Las expiraciones se limpian con un min-heap: cada nueva cotización cuesta O(log n), y retirar expiradas cuesta O(log n) por elemento retirado, no se recorre el mapa completo en el hot path. La ejecución debe comprobar que la cotización presentada corresponde al usuario, a las cuentas y al monto confirmados, y que sigue vigente. Si una operación concurrente cambia el GMF o el saldo, se rechaza como cotización vencida/desactualizada y se solicita cotizar de nuevo: nunca se debita un total distinto al confirmado.
 
 ### Ejecución
 
@@ -88,7 +87,7 @@ La clave idempotente tiene restricción única en base de datos. Una repetición
 - No escribir datos de transferencia en `localStorage`, `sessionStorage`, URL, service worker ni caché HTTP. Configurar `Cache-Control: no-store`.
 - Los claims de cotización viven en memoria por hasta 120 s; el cliente debe volver a cotizar después de reinicio o si la ejecución llega a otra instancia.
 - Formularios con etiquetas, foco visible, errores asociados al campo, región viva, operación completa por teclado y contraste/tamaño legible.
-- Inactividad transaccional de 120 segundos: avisar a los 90 segundos, permitir continuar la sesión y bloquear al vencer. Si una ejecución pudo aplicarse pero no llegó respuesta, conservar su clave idempotente en memoria y pedir al usuario que consulte movimientos antes de intentar otra.
+- Inactividad transaccional de 120 segundos: el prototipo solo simula el aviso a los 90 segundos y bloqueo en el cliente; el bearer de demostración no es una sesión que el servidor pueda revocar. En producción, el IdP/API deben expirar o revocar sesión/token también en servidor. Si una ejecución pudo aplicarse pero no llegó respuesta, conservar su clave idempotente en memoria y pedir al usuario que consulte movimientos antes de intentar otra.
 
 ## Rendimiento y concurrencia
 
@@ -96,12 +95,12 @@ La clave idempotente tiene restricción única en base de datos. Una repetición
 - Resumen diario para evitar sumar cientos de miles de movimientos en cada cotización, actualizado dentro de la transacción financiera.
 - Transacción corta y atómica; no hacer llamadas externas dentro de ella.
 - Medir p95 en cotización/ejecución con 50 clientes concurrentes y al menos 200.000 movimientos.
-- El último benchmark local midió p95 277,0 ms en cotización y 60,5 ms en ejecución con 200.000 movimientos y 50 solicitudes simultáneas. SQLite demuestra el corte, pero no se presenta como arquitectura final del banco para 650.000 inserciones diarias.
+- El 4 de diciembre de 2026, en Node 22.23.5/Windows, tres corridas con 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint dieron p95 cotización 146,3-370,9 ms (mediana 370,4 ms) y ejecución 41,8-106,1 ms (mediana 97,1 ms). Todas quedaron bajo 800 ms; la dispersión depende del equipo/carga. SQLite demuestra el corte, no capacidad final para 650.000 inserciones diarias.
 
 ## Pruebas y entregables
 
 - Unitarias de límites, estados, autorización, traslado mismo titular, exención, cruce de cupo, redondeo y saldo.
-- Integración HTTP/SQLite: cotizar, ejecutar, rechazo, atomicidad, idempotencia y carreras.
+- Integración HTTP/SQLite: cotizar, ejecutar, rechazo, atomicidad e idempotencia. Dos peticiones `fetch` paralelas pasan por un servicio síncrono en un proceso y no prueban carreras entre procesos/instancias; producción requiere prueba multiconexión contra DB compartida.
 - Cliente: flujo de cotización/confirmación y error del servidor; revisión automatizada de accesibilidad.
 - Rendimiento reproducible y un único comando documentado para ejecutar la suite.
 - Documentación obligatoria: `README.md`, `DECISIONES.md`, `INCIDENTE.md`, `RIESGOS.md`, `GUIA-EXTENSION.md`; este documento complementa el mapa técnico.
