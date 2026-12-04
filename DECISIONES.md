@@ -84,7 +84,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 - **Alternativas consideradas:** pantalla compacta de un paso (menos interacciones, difícil revisar costo); flujo de captura, cotización visible y confirmación explícita (paso adicional, reduce ambigüedad); almacenar formulario localmente (retoma fácil, viola política de datos).
 - **Decisión:** formulario simple, etiquetas persistentes, números legibles, resumen de costo antes de confirmar, errores asociados y no persistir datos transaccionales.
 - **Por qué:** prioriza claridad, accesibilidad y consentimiento informado.
-- **Consecuencias y trade-offs:** no se recupera el formulario tras recarga; la cotización expira y se vuelve a consultar. Errores de campo y pistas se asocian con `aria-invalid`/`aria-describedby`; axe valida también el estado de error. Los pares de contraste principales medidos superan 4,5:1 (mínimo 4,78:1); queda pendiente revisión manual con lector de pantalla.
+- **Consecuencias y trade-offs:** no se recupera el formulario tras recarga; la cotización expira y se vuelve a consultar. Errores de campo y pistas se asocian con `aria-invalid`/`aria-describedby`; axe valida también el estado de error. Los pares de contraste principales medidos superan 4,5:1 (mínimo 4,78:1). No se ejecutó matriz Chrome/Edge/Firefox ni revisión manual con lector de pantalla/ampliador en este entorno.
 - **Dónde se ve:** HTML/CSS/JS, pruebas de interfaz y revisión automática de accesibilidad.
 
 ### D-09 Evidencia de rendimiento
@@ -116,10 +116,21 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 
 ### D-12 Herramientas y modelos de IA
 - **Tema:** proceso
-- **Herramientas usadas:** GitHub Copilot para asistencia durante desarrollo; Claude Code para una auditoría externa compartida por el evaluado.
-- **Modelos reportados dentro de Copilot:** Claude y Fusion, según los nombres indicados por el evaluado.
-- **Versiones exactas e identificadores de sesión:** no registrados.
-- **Alcance:** el evaluado debe entender y defender el código y las decisiones; la asistencia no reemplaza la sustentación individual.
+- **Contexto:** el enunciado permite asistentes de IA, pero exige sustentación individual sin asistencia.
+- **Alternativas consideradas:** no usar asistencia; usar un asistente durante implementación; complementar con revisión externa. La asistencia acelera exploración, pero puede introducir errores y no sustituye comprensión.
+- **Decisión:** GitHub Copilot se utilizó durante desarrollo y Claude Code para una auditoría externa compartida por el evaluado. El evaluado reporta haber seleccionado los modelos Claude y Fusion dentro de Copilot.
+- **Por qué:** el apoyo se usó para implementación/revisión y se contrastó con pruebas automatizadas; las decisiones técnicas deben poder explicarse y defenderse personalmente.
+- **Consecuencias y trade-offs:** las versiones exactas y metadatos de selección no quedaron registrados; el nombre de modelos refleja lo reportado por el evaluado, no telemetría verificable. No se incluyen conversaciones de IA en la entrega.
+- **Dónde se ve:** código y pruebas del repositorio; auditorías externas aportadas por el evaluado; esta entrada registra herramientas/modelos y su alcance.
+
+### D-13 Extensiones al contrato de API propuesto
+- **Tema:** diseño / seguridad / integración
+- **Contexto:** el contrato inicial no incluye un identificador de cotización en la ejecución ni una clave idempotente; tampoco define errores para falta de autenticación, cotización vencida o conflicto de clave.
+- **Alternativas consideradas:** respetar el contrato literalmente y recalcular al ejecutar (no garantiza que el total debitado sea el confirmado); deduplicar solo por request id (el canal cambia ese id en el retry); ampliar el contrato con cotización vinculada, clave idempotente estable y errores explícitos.
+- **Decisión:** la cotización devuelve `cotizacionId` opaco y `expiraEn`; ejecución requiere `cotizacionId` y el encabezado `Idempotency-Key`. Se añade `401 NO_AUTORIZADO` cuando falta identidad y `409` para cotización vencida/desactualizada, clave reutilizada con otra huella o cotización ya consumida. Se conservan `403 CUENTA_NO_AUTORIZADA`, `404`, `422` y la forma de error `{ codigo, mensaje }` del enunciado.
+- **Por qué:** `cotizacionId` vincula la confirmación al monto/GMF mostrado; `Idempotency-Key` identifica la intención a través de reintentos aunque cambie el request id. `401` distingue falta de autenticación de un principal autenticado sin acceso (`403`); `409` expresa conflicto con el estado/cotización.
+- **Consecuencias y trade-offs:** el cliente debe enviar los campos/cabeceras nuevos y manejar errores adicionales; `401/409` son extensiones incompatibles con un cliente que implemente solo el contrato inicial. La cotización es efímera en memoria y se pierde al reiniciar o cambiar de instancia.
+- **Dónde se ve:** `src/server.js`, `src/transfer-service.js`, `public/app.js` y `test/http.test.js`.
 
 ## Lo que dejé fuera y por qué
 

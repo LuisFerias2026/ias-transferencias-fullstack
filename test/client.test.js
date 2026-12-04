@@ -38,6 +38,7 @@ test('el usuario ve la cotización antes de confirmar y entiende un error del se
   const { window } = dom;
   try {
   const { document, Event, MouseEvent } = dom.window;
+  assert.equal(document.querySelector('h1').textContent, 'Transferir entre cuentas del banco');
   document.getElementById('amount').value = '100000';
   document.getElementById('transfer-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   await new Promise((resolve) => setTimeout(resolve, 0));
