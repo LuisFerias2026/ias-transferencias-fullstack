@@ -84,7 +84,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 - **Alternativas consideradas:** pantalla compacta de un paso (menos interacciones, difícil revisar costo); flujo de captura, cotización visible y confirmación explícita (paso adicional, reduce ambigüedad); almacenar formulario localmente (retoma fácil, viola política de datos).
 - **Decisión:** formulario simple, etiquetas persistentes, números legibles, resumen de costo antes de confirmar, errores asociados y no persistir datos transaccionales.
 - **Por qué:** prioriza claridad, accesibilidad y consentimiento informado.
-- **Consecuencias y trade-offs:** no se recupera el formulario tras recarga; la cotización expira y se vuelve a consultar. Errores de campo y pistas se asocian con `aria-invalid`/`aria-describedby`; axe valida también el estado de error. Los pares de contraste principales medidos superan 4,5:1 (mínimo 4,78:1). No se ejecutó matriz Chrome/Edge/Firefox ni revisión manual con lector de pantalla/ampliador en este entorno.
+- **Consecuencias y trade-offs:** no se recupera el formulario tras recarga; la cotización expira y se vuelve a consultar. Errores de campo y pistas se asocian con `aria-invalid`/`aria-describedby`; axe valida también el estado de error. Los pares de contraste principales medidos superan 4,5:1 (mínimo 4,78:1). Chrome 158, Edge 158 y Firefox 153 están instalados, pero la matriz real y la revisión manual con lector/ampliador no se completaron: el navegador integrado bloquea localhost y `file://` bloquea los assets.
 - **Dónde se ve:** HTML/CSS/JS, pruebas de interfaz y revisión automática de accesibilidad.
 
 ### D-09 Evidencia de rendimiento
@@ -117,11 +117,11 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 ### D-12 Herramientas y modelos de IA
 - **Tema:** proceso
 - **Contexto:** el enunciado permite asistentes de IA, pero exige sustentación individual sin asistencia.
-- **Alternativas consideradas:** no usar asistencia; usar un asistente durante implementación; complementar con revisión externa. La asistencia acelera exploración, pero puede introducir errores y no sustituye comprensión.
-- **Decisión:** GitHub Copilot se utilizó durante desarrollo y Claude Code para una auditoría externa compartida por el evaluado. El evaluado reporta haber seleccionado los modelos Claude y Fusion dentro de Copilot.
-- **Por qué:** el apoyo se usó para implementación/revisión y se contrastó con pruebas automatizadas; las decisiones técnicas deben poder explicarse y defenderse personalmente.
-- **Consecuencias y trade-offs:** las versiones exactas y metadatos de selección no quedaron registrados; el nombre de modelos refleja lo reportado por el evaluado, no telemetría verificable. No se incluyen conversaciones de IA en la entrega.
-- **Dónde se ve:** código y pruebas del repositorio; auditorías externas aportadas por el evaluado; esta entrada registra herramientas/modelos y su alcance.
+- **Alternativas consideradas:** no usar asistencia; usar modelos para apoyo de implementación; complementar con revisión externa. La asistencia acelera exploración, pero puede introducir errores y no sustituye comprensión.
+- **Decisión:** el evaluado reporta Claude y Fusion como modelos usados. La auditoría compartida por el evaluado indica que Claude Code también realizó ediciones puntuales en servicio, base de datos, pruebas, HTML y documentación, además de revisión.
+- **Por qué:** el apoyo se contrastó con pruebas automatizadas; las decisiones técnicas y el código deben poder explicarse y defenderse personalmente.
+- **Consecuencias y trade-offs:** versiones, selector y asignación exacta de cambios por herramienta no quedaron registrados ni pueden verificarse desde Git; el evaluado debe validar personalmente todo lo entregado. No se incluyen conversaciones de IA.
+- **Dónde se ve:** artefactos y pruebas del repositorio; la participación de Claude Code se registra según la auditoría aportada por el evaluado, no como autoría línea por línea.
 
 ### D-13 Extensiones al contrato de API propuesto
 - **Tema:** diseño / seguridad / integración

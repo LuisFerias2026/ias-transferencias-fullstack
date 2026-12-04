@@ -45,7 +45,7 @@ Tres corridas locales del 4-dic-2026, Node 22.23.5/Windows, 200.000 movimientos,
 - Horas de fin de la Parte 1 y de la prueba no se registraron durante la evaluación; no se deben inventar.
 - El timeout de sesión solo bloquea la interfaz; no existe expiración server-side para el token demo.
 - No se hizo prueba manual con lector de pantalla/ampliador; axe y cálculo de contraste no la sustituyen.
-- No se ejecutó la matriz Chrome/Edge/Firefox en navegadores reales; no estaban disponibles en el entorno de trabajo.
+- Chrome 158, Edge 158 y Firefox 153 están instalados, pero no se completó la matriz real: las ejecuciones headless no devolvieron DOM/captura y el navegador integrado bloqueó localhost.
 - Las pruebas HTTP paralelas no equivalen a concurrencia distribuida.
 - El máximo de cotizaciones por titular y rate limit están pendientes.
 - El commit inicial de backend es amplio; la historia ya publicada no se reescribió para evitar force-push.
