@@ -1,0 +1,20 @@
+{
+  "name": "ias-transferencias-fullstack",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test",
+    "seed": "node scripts/seed.js",
+    "bench": "node scripts/bench.js",
+    "a11y": "node scripts/a11y.js"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "jsdom": "^31.0.1"
+  }
+}
