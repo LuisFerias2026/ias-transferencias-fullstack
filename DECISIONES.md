@@ -116,7 +116,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 
 ### D-12 Modelos de asistencia
 - **Tema:** proceso
-- **Modelos usados:** Claude y GitHub Fusion, según los nombres indicados por el evaluado para los modelos seleccionados.
+- **Modelos usados:** Claude y Fusion, según los nombres indicados por el evaluado para los modelos seleccionados.
 - **Versiones exactas:** no registradas.
 
 ## Lo que dejé fuera y por qué
