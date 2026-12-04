@@ -114,6 +114,11 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 - **Consecuencias y trade-offs:** al expirar no se persiste información ni se reintenta automáticamente; el usuario debe verificar movimientos. El temporizador solo bloquea el cliente del prototipo; no existe sesión server-side que expire. Producción debe revocar/expirar token y sesión en servidor.
 - **Dónde se ve:** `public/app.js` (`expireSession`, temporizador) y `public/index.html`.
 
+### D-12 Modelos de asistencia
+- **Tema:** proceso
+- **Modelos usados:** Claude y GitHub Fusion, según los nombres indicados por el evaluado para los modelos seleccionados.
+- **Versiones exactas:** no registradas.
+
 ## Lo que dejé fuera y por qué
 
 - Proveedor real de identidad, despliegue cloud y acceso a sistemas bancarios: expresamente fuera del reto.
