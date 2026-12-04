@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { colombiaDateKey } from './db.js';
 import { calculateGmf } from './domain/gmf.js';
 import { AppError, validateTransferInput } from './domain/validation.js';
+import { createSqliteTransferRepository } from './repositories/sqlite-transfer-repository.js';
 
 const QUOTE_TTL_MS = 120_000;
 const quotesByDatabase = new WeakMap();
@@ -68,7 +69,8 @@ function dequeueExpiration(state) {
       const left = index * 2 + 1;
       const right = left + 1;
       if (left >= heap.length) break;
-      const child = right < heap.length && heap[right].expiresAt < heap[left].expiresAt ? right : left;
+      const child =
+        right < heap.length && heap[right].expiresAt < heap[left].expiresAt ? right : left;
       if (heap[child].expiresAt >= last.expiresAt) break;
       heap[index] = heap[child];
       index = child;
@@ -87,7 +89,7 @@ function pruneExpiredQuotes(state, now) {
   }
 }
 
-function readQuote(db, token, now) {
+function readQuote(repository, db, token, now) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
     throw new AppError(400, 'DATOS_INVALIDOS', 'La cotización no es válida.');
   }
@@ -96,23 +98,34 @@ function readQuote(db, token, now) {
   if (quote && quote.expiresAt < now.getTime()) {
     state.quotes.delete(token);
     pruneExpiredQuotes(state, now);
-    throw new AppError(409, 'COTIZACION_VENCIDA', 'La cotización venció. Solicita una nueva antes de confirmar.');
+    throw new AppError(
+      409,
+      'COTIZACION_VENCIDA',
+      'La cotización venció. Solicita una nueva antes de confirmar.'
+    );
   }
   if (!quote) {
     pruneExpiredQuotes(state, now);
-    const alreadyUsed = db.prepare('SELECT 1 FROM cotizaciones_usadas WHERE cotizacion_hash = ?').get(quoteHash(token));
-    if (alreadyUsed) {
-      throw new AppError(409, 'COTIZACION_YA_USADA', 'Esta cotización ya fue utilizada. Solicita una nueva antes de confirmar.');
+    if (repository.isQuoteUsed(quoteHash(token))) {
+      throw new AppError(
+        409,
+        'COTIZACION_YA_USADA',
+        'Esta cotización ya fue utilizada. Solicita una nueva antes de confirmar.'
+      );
     }
-    throw new AppError(400, 'DATOS_INVALIDOS', 'La cotización no es válida o venció. Solicita otra.');
+    throw new AppError(
+      400,
+      'DATOS_INVALIDOS',
+      'La cotización no es válida o venció. Solicita otra.'
+    );
   }
   pruneExpiredQuotes(state, now);
   return quote;
 }
 
-function getAccounts(db, { cuentaOrigen, cuentaDestino, document }) {
-  const source = db.prepare('SELECT * FROM cuentas WHERE numero = ?').get(cuentaOrigen);
-  const destination = db.prepare('SELECT * FROM cuentas WHERE numero = ?').get(cuentaDestino);
+function getAccounts(repository, { cuentaOrigen, cuentaDestino, document }) {
+  const source = repository.findAccount(cuentaOrigen);
+  const destination = repository.findAccount(cuentaDestino);
   if (!source || source.documento !== document) {
     throw new AppError(403, 'CUENTA_NO_AUTORIZADA', 'No puedes transferir desde esa cuenta.');
   }
@@ -120,25 +133,26 @@ function getAccounts(db, { cuentaOrigen, cuentaDestino, document }) {
     throw new AppError(404, 'CUENTA_DESTINO_NO_EXISTE', 'No encontramos la cuenta de destino.');
   }
   if (source.estado !== 'ACTIVA' || destination.estado !== 'ACTIVA') {
-    throw new AppError(422, 'CUENTA_NO_OPERATIVA', 'Una de las cuentas no está habilitada para operar.');
+    throw new AppError(
+      422,
+      'CUENTA_NO_OPERATIVA',
+      'Una de las cuentas no está habilitada para operar.'
+    );
   }
   return { source, destination };
 }
 
-function getMonthlyDebits(db, accountNumber, now) {
+function getMonthlyDebits(repository, accountNumber, now) {
   const localDate = colombiaDateKey(now);
   const monthStart = `${localDate.slice(0, 7)}-01`;
-  return db.prepare(`
-    SELECT COALESCE(SUM(monto_total), 0) AS total
-    FROM debitos_diarios
-    WHERE cuenta_origen = ? AND fecha_colombia >= ? AND fecha_colombia <= ?
-  `).get(accountNumber, monthStart, localDate).total;
+  return repository.getMonthlyDebits(accountNumber, monthStart, localDate);
 }
 
-function calculateFor(db, source, destination, amount, now) {
+function calculateFor(repository, source, destination, amount, now) {
   const sameHolder = source.documento === destination.documento;
-  const exemptEligible = source.exenta_gmf === 1 && source.tipo === 'Ahorros' && source.documento_tipo === 'CC';
-  const monthlyDebits = exemptEligible ? getMonthlyDebits(db, source.numero, now) : 0;
+  const exemptEligible =
+    source.exenta_gmf === 1 && source.tipo === 'Ahorros' && source.documento_tipo === 'CC';
+  const monthlyDebits = exemptEligible ? getMonthlyDebits(repository, source.numero, now) : 0;
   const gmf = calculateGmf({ amount, sameHolder, exemptEligible, monthlyDebits });
   return { gmf, total: amount + gmf };
 }
@@ -154,11 +168,19 @@ function abbreviateName(name) {
 }
 
 export function quoteTransfer(db, identity, rawInput, now = new Date()) {
+  const repository = createSqliteTransferRepository(db);
   const input = validateTransferInput(rawInput);
-  const { source, destination } = getAccounts(db, { ...input, document: identity.document });
-  const { gmf, total } = calculateFor(db, source, destination, input.monto, now);
+  const { source, destination } = getAccounts(repository, {
+    ...input,
+    document: identity.document
+  });
+  const { gmf, total } = calculateFor(repository, source, destination, input.monto, now);
   if (source.saldo < total) {
-    throw new AppError(422, 'SALDO_INSUFICIENTE', 'El saldo disponible no cubre el monto y los impuestos.');
+    throw new AppError(
+      422,
+      'SALDO_INSUFICIENTE',
+      'El saldo disponible no cubre el monto y los impuestos.'
+    );
   }
 
   const expiresAt = now.getTime() + QUOTE_TTL_MS;
@@ -192,68 +214,92 @@ export function quoteTransfer(db, identity, rawInput, now = new Date()) {
 }
 
 export function executeTransfer(db, identity, rawInput, idempotencyKey, now = new Date()) {
+  const repository = createSqliteTransferRepository(db);
   const input = validateTransferInput(rawInput);
-  if (typeof idempotencyKey !== 'string' || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
+  if (
+    typeof idempotencyKey !== 'string' ||
+    idempotencyKey.length < 16 ||
+    idempotencyKey.length > 128
+  ) {
     throw new AppError(400, 'DATOS_INVALIDOS', 'No se pudo identificar la operación.');
   }
 
-  const requestFingerprint = createHash('sha256').update(JSON.stringify({
-    cuentaOrigen: input.cuentaOrigen,
-    cuentaDestino: input.cuentaDestino,
-    monto: input.monto,
-    descripcion: input.descripcion,
-    cotizacionId: rawInput.cotizacionId
-  })).digest('hex');
+  const requestFingerprint = createHash('sha256')
+    .update(
+      JSON.stringify({
+        cuentaOrigen: input.cuentaOrigen,
+        cuentaDestino: input.cuentaDestino,
+        monto: input.monto,
+        descripcion: input.descripcion,
+        cotizacionId: rawInput.cotizacionId
+      })
+    )
+    .digest('hex');
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    const prior = db.prepare(`
-      SELECT huella_solicitud, respuesta_json FROM transferencias
-      WHERE principal_hash = ? AND clave_idempotencia = ?
-    `).get(identity.principalHash, idempotencyKey);
+    const prior = repository.findIdempotentTransfer(identity.principalHash, idempotencyKey);
     if (prior) {
       if (prior.huella_solicitud !== requestFingerprint) {
-        throw new AppError(409, 'CLAVE_IDEMPOTENCIA_REUTILIZADA', 'La clave de operación ya fue usada con otros datos.');
+        throw new AppError(
+          409,
+          'CLAVE_IDEMPOTENCIA_REUTILIZADA',
+          'La clave de operación ya fue usada con otros datos.'
+        );
       }
       db.exec('COMMIT');
       return JSON.parse(prior.respuesta_json);
     }
 
-    const quote = readQuote(db, rawInput.cotizacionId, now);
+    const quote = readQuote(repository, db, rawInput.cotizacionId, now);
     if (
-      quote.principalHash !== identity.principalHash || quote.source !== input.cuentaOrigen ||
-      quote.destination !== input.cuentaDestino || quote.amount !== input.monto ||
+      quote.principalHash !== identity.principalHash ||
+      quote.source !== input.cuentaOrigen ||
+      quote.destination !== input.cuentaDestino ||
+      quote.amount !== input.monto ||
       quote.description !== input.descripcion
     ) {
-      throw new AppError(409, 'COTIZACION_DESACTUALIZADA', 'Los datos cambiaron. Solicita una nueva cotización.');
+      throw new AppError(
+        409,
+        'COTIZACION_DESACTUALIZADA',
+        'Los datos cambiaron. Solicita una nueva cotización.'
+      );
     }
 
-    const { source, destination } = getAccounts(db, { ...input, document: identity.document });
-    const { gmf, total } = calculateFor(db, source, destination, input.monto, now);
+    const { source, destination } = getAccounts(repository, {
+      ...input,
+      document: identity.document
+    });
+    const { gmf, total } = calculateFor(repository, source, destination, input.monto, now);
     if (source.saldo !== quote.sourceBalance || gmf !== quote.gmf || total !== quote.total) {
-      throw new AppError(409, 'COTIZACION_DESACTUALIZADA', 'El saldo o el costo cambió. Solicita una nueva cotización.');
+      throw new AppError(
+        409,
+        'COTIZACION_DESACTUALIZADA',
+        'El saldo o el costo cambió. Solicita una nueva cotización.'
+      );
     }
     if (source.saldo < total) {
-      throw new AppError(422, 'SALDO_INSUFICIENTE', 'El saldo disponible no cubre el monto y los impuestos.');
+      throw new AppError(
+        422,
+        'SALDO_INSUFICIENTE',
+        'El saldo disponible no cubre el monto y los impuestos.'
+      );
     }
 
     // Una cotización autoriza una sola ejecución. Sin este registro, un saldo que vuelve
     // exactamente al valor cotizado permitiría reutilizar la misma cotización con otra clave.
     const tokenHash = quoteHash(rawInput.cotizacionId);
-    const alreadyUsed = db.prepare('SELECT 1 FROM cotizaciones_usadas WHERE cotizacion_hash = ?').get(tokenHash);
-    if (alreadyUsed) {
-      throw new AppError(409, 'COTIZACION_YA_USADA', 'Esta cotización ya fue utilizada. Solicita una nueva antes de confirmar.');
+    if (repository.isQuoteUsed(tokenHash)) {
+      throw new AppError(
+        409,
+        'COTIZACION_YA_USADA',
+        'Esta cotización ya fue utilizada. Solicita una nueva antes de confirmar.'
+      );
     }
-    db.prepare('INSERT INTO cotizaciones_usadas (cotizacion_hash, usada_en) VALUES (?, ?)').run(tokenHash, now.toISOString());
+    repository.markQuoteUsed(tokenHash, now.toISOString());
 
-    const debit = db.prepare(`
-      UPDATE cuentas SET saldo = saldo - ?
-      WHERE numero = ? AND estado = 'ACTIVA' AND saldo >= ?
-    `).run(total, source.numero, total);
-    const credit = db.prepare(`
-      UPDATE cuentas SET saldo = saldo + ?
-      WHERE numero = ? AND estado = 'ACTIVA'
-    `).run(input.monto, destination.numero);
+    const debit = repository.debitAccount(source.numero, total);
+    const credit = repository.creditAccount(destination.numero, input.monto);
     if (debit.changes !== 1 || credit.changes !== 1) {
       throw new AppError(422, 'CUENTA_NO_OPERATIVA', 'No fue posible operar una de las cuentas.');
     }
@@ -268,16 +314,21 @@ export function executeTransfer(db, identity, rawInput, idempotencyKey, now = ne
       totalDebitado: total,
       fechaHora
     };
-    db.prepare(`
-      INSERT INTO transferencias
-        (id, fecha_hora, fecha_colombia, cuenta_origen, cuenta_destino, monto, gmf, total_debitado,
-         descripcion, estado, principal_hash, clave_idempotencia, huella_solicitud, respuesta_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'APLICADA', ?, ?, ?, ?)
-    `).run(
-      transferId, fechaHora, colombiaDateKey(now), source.numero, destination.numero,
-      input.monto, gmf, total, input.descripcion, identity.principalHash,
-      idempotencyKey, requestFingerprint, JSON.stringify(response)
-    );
+    repository.insertTransfer({
+      id: transferId,
+      fechaHora,
+      fechaColombia: colombiaDateKey(now),
+      cuentaOrigen: source.numero,
+      cuentaDestino: destination.numero,
+      monto: input.monto,
+      gmf,
+      totalDebitado: total,
+      descripcion: input.descripcion,
+      principalHash: identity.principalHash,
+      idempotencyKey,
+      requestFingerprint,
+      response
+    });
     db.exec('COMMIT');
     quoteState(db).quotes.delete(rawInput.cotizacionId);
     return response;
