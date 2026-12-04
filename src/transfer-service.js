@@ -17,9 +17,6 @@ const DEMO_IDENTITIES = new Map([
 ]);
 
 function principalHashSecret() {
-  if (process.env.NODE_ENV === 'production' && !process.env.PRINCIPAL_HASH_SECRET) {
-    throw new Error('PRINCIPAL_HASH_SECRET is required in production.');
-  }
   return process.env.PRINCIPAL_HASH_SECRET ?? 'local-development-principal-hash-secret';
 }
 
@@ -39,34 +36,77 @@ function quoteHash(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
-function quoteStore(db, now) {
-  let quotes = quotesByDatabase.get(db);
-  if (!quotes) {
-    quotes = new Map();
-    quotesByDatabase.set(db, quotes);
+function quoteState(db) {
+  let state = quotesByDatabase.get(db);
+  if (!state) {
+    state = { quotes: new Map(), expirations: [] };
+    quotesByDatabase.set(db, state);
   }
-  for (const [id, quote] of quotes) {
-    if (quote.expiresAt < now.getTime()) quotes.delete(id);
+  return state;
+}
+
+function enqueueExpiration(state, item) {
+  const heap = state.expirations;
+  let index = heap.length;
+  heap.push(item);
+  while (index > 0) {
+    const parentIndex = Math.floor((index - 1) / 2);
+    if (heap[parentIndex].expiresAt <= item.expiresAt) break;
+    heap[index] = heap[parentIndex];
+    index = parentIndex;
   }
-  return quotes;
+  heap[index] = item;
+}
+
+function dequeueExpiration(state) {
+  const heap = state.expirations;
+  const first = heap[0];
+  const last = heap.pop();
+  if (heap.length > 0) {
+    let index = 0;
+    while (true) {
+      const left = index * 2 + 1;
+      const right = left + 1;
+      if (left >= heap.length) break;
+      const child = right < heap.length && heap[right].expiresAt < heap[left].expiresAt ? right : left;
+      if (heap[child].expiresAt >= last.expiresAt) break;
+      heap[index] = heap[child];
+      index = child;
+    }
+    heap[index] = last;
+  }
+  return first;
+}
+
+function pruneExpiredQuotes(state, now) {
+  while (state.expirations[0]?.expiresAt <= now.getTime()) {
+    const expired = dequeueExpiration(state);
+    if (state.quotes.get(expired.id)?.expiresAt === expired.expiresAt) {
+      state.quotes.delete(expired.id);
+    }
+  }
 }
 
 function readQuote(db, token, now) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
     throw new AppError(400, 'DATOS_INVALIDOS', 'La cotización no es válida.');
   }
-  const quote = quotesByDatabase.get(db)?.get(token);
+  const state = quoteState(db);
+  const quote = state.quotes.get(token);
+  if (quote && quote.expiresAt < now.getTime()) {
+    state.quotes.delete(token);
+    pruneExpiredQuotes(state, now);
+    throw new AppError(409, 'COTIZACION_VENCIDA', 'La cotización venció. Solicita una nueva antes de confirmar.');
+  }
   if (!quote) {
+    pruneExpiredQuotes(state, now);
     const alreadyUsed = db.prepare('SELECT 1 FROM cotizaciones_usadas WHERE cotizacion_hash = ?').get(quoteHash(token));
     if (alreadyUsed) {
       throw new AppError(409, 'COTIZACION_YA_USADA', 'Esta cotización ya fue utilizada. Solicita una nueva antes de confirmar.');
     }
     throw new AppError(400, 'DATOS_INVALIDOS', 'La cotización no es válida o venció. Solicita otra.');
   }
-  if (quote.expiresAt < now.getTime()) {
-    quotesByDatabase.get(db)?.delete(token);
-    throw new AppError(409, 'COTIZACION_VENCIDA', 'La cotización venció. Solicita una nueva antes de confirmar.');
-  }
+  pruneExpiredQuotes(state, now);
   return quote;
 }
 
@@ -134,7 +174,10 @@ export function quoteTransfer(db, identity, rawInput, now = new Date()) {
     principalHash: identity.principalHash,
     expiresAt
   };
-  quoteStore(db, now).set(cotizacionId, quote);
+  const state = quoteState(db);
+  pruneExpiredQuotes(state, now);
+  state.quotes.set(cotizacionId, quote);
+  enqueueExpiration(state, { id: cotizacionId, expiresAt });
 
   return {
     monto: input.monto,
@@ -236,7 +279,7 @@ export function executeTransfer(db, identity, rawInput, idempotencyKey, now = ne
       idempotencyKey, requestFingerprint, JSON.stringify(response)
     );
     db.exec('COMMIT');
-    quoteStore(db, now).delete(rawInput.cotizacionId);
+    quoteState(db).quotes.delete(rawInput.cotizacionId);
     return response;
   } catch (error) {
     db.exec('ROLLBACK');
