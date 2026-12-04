@@ -11,10 +11,17 @@
     "test": "node --test",
     "seed": "node scripts/seed.js",
     "bench": "node scripts/bench.js",
-    "a11y": "node scripts/a11y.js"
+    "a11y": "node scripts/a11y.js",
+    "lint": "eslint .",
+    "format": "prettier --write \"**/*.{js,json,md,html,css,yml}\"",
+    "format:check": "prettier --check \"**/*.{js,json,md,html,css,yml}\""
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "axe-core": "^4.14.1",
-    "jsdom": "^31.0.1"
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1",
+    "prettier": "^3.10.2"
   }
 }
