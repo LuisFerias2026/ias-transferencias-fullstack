@@ -120,7 +120,8 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 - Microservicios, cola, caché distribuida y agregados materializados genéricos: elevan complejidad sin ser necesarios para demostrar el corte; reconsiderar con mediciones de producción. La única excepción es el resumen diario por cuenta de D-03.
 - Persistencia de formulario en navegador: prohibida por la política del banco.
 - Flujo de reversión financiera: no descrito por el contrato; registrar como evolución, no inventar comportamiento.
+- No se reescribió el commit inicial de backend, aunque agrupa varias piezas: la rama `main` ya estaba publicada. Se agregaron commits correctivos pequeños posteriores en vez de forzar una reescritura del historial remoto.
 
 ## Si tuviera más tiempo
 
-Probar con PostgreSQL y carga distribuida, fortalecer control de sesión/CSRF/CSP según el despliegue, confirmar reglas tributarias de borde con negocio, ampliar pruebas multicanal y realizar pruebas manuales con lector de pantalla y ampliador.
+Implementar un máximo configurable de cotizaciones activas por titular y rate limit por principal; probar ráfagas y memoria acotada. Probar con PostgreSQL y carga distribuida, fortalecer control de sesión/CSRF/CSP según el despliegue, confirmar reglas tributarias de borde con negocio, ampliar pruebas multicanal y realizar pruebas manuales con lector de pantalla y ampliador.
