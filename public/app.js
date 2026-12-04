@@ -76,6 +76,14 @@ function showFieldError(control, message, text) {
   control.focus();
 }
 
+function quoteRequestError(error) {
+  if (window.navigator.onLine === false || error.name === 'TypeError') {
+    return 'Sin conexión. No podemos cotizar ahora y no guardaremos ni encolaremos la transferencia. Reconéctate y vuelve a intentar.';
+  }
+  if (error.name === 'AbortError') return 'La consulta tardó demasiado. Inténtalo nuevamente.';
+  return error.message;
+}
+
 function clearQuote() {
   currentQuote = null;
   pendingKey = null;
@@ -99,15 +107,27 @@ function validateForm() {
   clearFieldErrors();
   formError.hidden = true;
   if (!input.cuentaOrigen || !input.cuentaDestino || input.cuentaOrigen === input.cuentaDestino) {
-    showFieldError(destinationSelect, document.getElementById('destination-error'), 'Selecciona un destino diferente a la cuenta de origen.');
+    showFieldError(
+      destinationSelect,
+      document.getElementById('destination-error'),
+      'Selecciona un destino diferente a la cuenta de origen.'
+    );
     return false;
   }
   if (!Number.isInteger(input.monto) || input.monto < 1000 || input.monto > 20_000_000) {
-    showFieldError(amountInput, document.getElementById('amount-error'), 'Ingresa un monto entre $1.000 y $20.000.000, en pesos enteros.');
+    showFieldError(
+      amountInput,
+      document.getElementById('amount-error'),
+      'Ingresa un monto entre $1.000 y $20.000.000, en pesos enteros.'
+    );
     return false;
   }
   if (input.descripcion.length > 40) {
-    showFieldError(descriptionInput, document.getElementById('description-error'), 'La descripción no puede superar 40 caracteres.');
+    showFieldError(
+      descriptionInput,
+      document.getElementById('description-error'),
+      'La descripción no puede superar 40 caracteres.'
+    );
     return false;
   }
   return true;
@@ -134,11 +154,13 @@ async function postJson(path, body, extraHeaders = {}, timeoutMs = 8000) {
 }
 
 function renderQuote(quote) {
-  document.getElementById('quote-destination').textContent = `${quote.titularDestino} · ${quote.cuentaDestino}`;
+  document.getElementById('quote-destination').textContent =
+    `${quote.titularDestino} · ${quote.cuentaDestino}`;
   document.getElementById('quote-amount').textContent = `$ ${money(quote.monto)} COP`;
   document.getElementById('quote-gmf').textContent = `$ ${money(quote.gmf)} COP`;
   document.getElementById('quote-total').textContent = `$ ${money(quote.totalADebitar)} COP`;
-  document.getElementById('quote-balance').textContent = `$ ${money(quote.saldoDisponibleDespues)} COP`;
+  document.getElementById('quote-balance').textContent =
+    `$ ${money(quote.saldoDisponibleDespues)} COP`;
   quotePanel.hidden = false;
   document.getElementById('quote-title').focus();
 }
@@ -157,7 +179,7 @@ async function requestQuote() {
     pendingPayload = null;
     renderQuote(body);
   } catch (error) {
-    setMessage(formError, error.name === 'AbortError' ? 'La consulta tardó demasiado. Inténtalo nuevamente.' : error.message);
+    setMessage(formError, quoteRequestError(error));
   } finally {
     requestInProgress = false;
     quoteButton.disabled = false;
@@ -174,9 +196,14 @@ async function sendExecution() {
   let lastError;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await postJson('/v1/transferencias', pendingPayload, {
-        'Idempotency-Key': pendingKey
-      }, 3000);
+      const response = await postJson(
+        '/v1/transferencias',
+        pendingPayload,
+        {
+          'Idempotency-Key': pendingKey
+        },
+        3000
+      );
       const body = await response.json();
       return { response, body };
     } catch (error) {
@@ -222,9 +249,10 @@ async function confirmTransfer() {
     }
 
     if (response.status < 500) {
-      const rejectedMessage = body.codigo === 'COTIZACION_YA_USADA'
-        ? 'Esta cotización ya fue procesada. Consulta tus movimientos antes de intentar otra transferencia.'
-        : `El servidor rechazó esta confirmación y no realizó un débito por este intento. ${body.mensaje ?? ''}`;
+      const rejectedMessage =
+        body.codigo === 'COTIZACION_YA_USADA'
+          ? 'Esta cotización ya fue procesada. Consulta tus movimientos antes de intentar otra transferencia.'
+          : `El servidor rechazó esta confirmación y no realizó un débito por este intento. ${body.mensaje ?? ''}`;
       if (sessionExpired) setMessage(sessionExpiredMessage, rejectedMessage);
       else setMessage(quoteError, body.mensaje ?? 'No pudimos completar la transferencia.');
       pendingKey = null;
@@ -236,14 +264,20 @@ async function confirmTransfer() {
       if (!sessionExpired) {
         confirmButton.textContent = 'Reintentar la misma confirmación';
         confirmButton.disabled = false;
-        setMessage(quoteError, 'No pudimos verificar el resultado. Reintenta esta misma confirmación; no inicies otra transferencia.');
+        setMessage(
+          quoteError,
+          'No pudimos verificar el resultado. Reintenta esta misma confirmación; no inicies otra transferencia.'
+        );
       }
     }
   } catch {
     if (!sessionExpired) {
       confirmButton.textContent = 'Reintentar la misma confirmación';
       confirmButton.disabled = false;
-      setMessage(quoteError, 'No pudimos verificar el resultado. Reintenta esta misma confirmación; no inicies otra transferencia.');
+      setMessage(
+        quoteError,
+        'No pudimos verificar el resultado. Reintenta esta misma confirmación; no inicies otra transferencia.'
+      );
     }
   } finally {
     requestInProgress = false;
@@ -304,7 +338,9 @@ function initialize() {
     clearQuote();
   });
   form.addEventListener('input', () => {
-    document.getElementById('description-count').textContent = String(descriptionInput.value.length);
+    document.getElementById('description-count').textContent = String(
+      descriptionInput.value.length
+    );
     const changedField = fieldErrors.find(([control]) => control === document.activeElement);
     if (changedField) {
       changedField[0].removeAttribute('aria-invalid');
