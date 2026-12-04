@@ -52,4 +52,4 @@ Benchmark 4-dic-2026, Node 22.23.5/Windows: tres corridas con 200.000 movimiento
 
 ## Limitaciones
 
-La autenticación simulada, Node `node:sqlite` y la base local sirven para la prueba, no equivalen a una recomendación de producción bancaria. El benchmark local debe incluir su entorno y no extrapolarse a los volúmenes de producción. Chrome 158, Edge 158 y Firefox 153 están instalados, pero no se completó una matriz de ejecución en esos navegadores: las pruebas headless no devolvieron DOM/captura y el navegador integrado bloqueó localhost. La revisión manual con lector de pantalla/ampliador también sigue pendiente.
+La autenticación simulada, Node `node:sqlite` y la base local sirven para la prueba, no equivalen a una recomendación de producción bancaria. El benchmark local debe incluir su entorno y no extrapolarse a los volúmenes de producción. El evaluado reporta pruebas manuales en Chrome, Firefox (Mozilla) y Edge. Las capturas compartidas muestran el formulario y un resultado aplicado, pero no identifican navegador, versión ni casos por navegador. La revisión manual con lector de pantalla/ampliador sigue pendiente.
