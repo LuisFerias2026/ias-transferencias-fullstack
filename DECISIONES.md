@@ -41,7 +41,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 - **Contexto:** GMF exento depende del acumulado mensual; la tabla de referencia tiene 38,2 millones de filas y la consulta v1 transforma la columna de fecha.
 - **Alternativas consideradas:** `TO_CHAR` por fila (no aprovecha índice); suma por rango en índice compuesto (sin duplicación, pero costosa con un mes de 200.000 filas); resumen diario actualizado transaccionalmente (lectura pequeña, requiere consistencia/reconciliación).
 - **Decisión:** resumir débitos aplicados por cuenta y fecha Colombia mediante trigger dentro de la transacción; consultar el resumen para el mes.
-- **Por qué:** el primer benchmark dio p95 1.143,2 ms con 200.000 movimientos y 50 solicitudes simultáneas, sobre el objetivo. Tres corridas el 4-dic-2026 en Node 22.23.5/Windows dieron mediana p95 146,6 ms en cotización (rango 132,5-171,2) y 34,4 ms en ejecución (rango 31,3-38,1).
+- **Por qué:** el primer benchmark dio p95 1.143,2 ms con 200.000 movimientos y 50 solicitudes simultáneas, sobre el objetivo. Tres corridas el 4-dic-2026 en Node 22.23.5/Windows dieron mediana p95 147,8 ms en cotización (rango 145,8-160,8) y 38,9 ms en ejecución (rango 37,3-44,8).
 - **Consecuencias y trade-offs:** el trigger mantiene consistencia atómica; el resumen es estado derivado y requiere reconciliación ante cargas externas o cambios/deletes. Un ledger productivo debe definir backfills y reconciliación.
 - **Dónde se ve:** `src/db.js`, `src/transfer-service.js`, `scripts/bench.js` e `INCIDENTE.md`.
 
@@ -144,26 +144,6 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 - **Por qué:** `cotizacionId` vincula la confirmación al monto/GMF mostrado; `Idempotency-Key` identifica la intención a través de reintentos aunque cambie el request id. `401` distingue falta de autenticación de un principal autenticado sin acceso (`403`); `409` expresa conflicto con el estado/cotización.
 - **Consecuencias y trade-offs:** el cliente debe enviar los campos/cabeceras nuevos y manejar errores adicionales; `401/409` son extensiones incompatibles con un cliente que implemente solo el contrato inicial. La UI está fijada a `/v1`: no hay negociación ni matriz de compatibilidad hacia atrás/adelante. La cotización es efímera en memoria y se pierde al reiniciar o cambiar de instancia.
 - **Dónde se ve:** `src/server.js`, `src/transfer-service.js`, `public/app.js` y `test/http.test.js`.
-
-### D-14 Calidad y verificación continua
-
-- **Tema:** pruebas / proceso
-- **Contexto:** la entrega exige pruebas con un solo comando; el proyecto no tenía linter, formateador ni integración continua.
-- **Alternativas consideradas:** revisión manual únicamente (rápida pero inconsistente); ESLint/Prettier y workflow CI con checks repetibles (requiere configuración); snapshots visuales con Playwright (mayor cobertura, pero no se logró un runner de navegador funcional en el entorno).
-- **Decisión:** agregar `npm run lint`, `npm run format:check` y GitHub Actions para `npm test`, lint, formato y axe. No añadir snapshots visuales sin un runner validado.
-- **Por qué:** fija gates repetibles por PR/push y evita afirmar cobertura visual que no se ejecutó.
-- **Consecuencias y trade-offs:** CI verifica reglas, pruebas DOM/HTTP y axe; no demuestra layout visual real, lector de pantalla ni compatibilidad end-to-end entre navegadores.
-- **Dónde se ve:** `eslint.config.js`, `.prettierrc.json`, `package.json` y `.github/workflows/ci.yml`.
-
-### D-14 Calidad y verificación continua
-
-- **Tema:** pruebas / proceso
-- **Contexto:** la entrega exige pruebas con un solo comando y cambios pequeños verificables; no existían linter, formateador ni CI.
-- **Alternativas consideradas:** revisión manual únicamente (rápida pero inconsistente); ESLint/Prettier y workflow CI con checks repetibles (requiere configuración y disciplina al guardar); pruebas de screenshot con Playwright (mayor cobertura visual, pero los navegadores no quedaron operativos en este entorno).
-- **Decisión:** agregar `npm run lint`, `npm run format:check` y GitHub Actions para `npm test`, lint, formato y axe. No añadir visual regression snapshot sin un runner de navegador que funcione.
-- **Por qué:** convierte los gates locales en verificaciones repetibles por PR/main y evita reportar falsos resultados visuales.
-- **Consecuencias y trade-offs:** CI verifica unit/integration/a11y automatizada, no compatibilidad real de Chrome/Edge/Firefox ni interacción de lector de pantalla. El benchmark no forma parte del workflow por duración/variabilidad.
-- **Dónde se ve:** `eslint.config.js`, `.prettierrc.json`, `package.json` y `.github/workflows/ci.yml`.
 
 ### D-14 Calidad y verificación continua
 

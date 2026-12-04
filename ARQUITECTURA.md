@@ -100,7 +100,7 @@ La clave idempotente tiene restricción única en base de datos. Una repetición
 - Resumen diario para evitar sumar cientos de miles de movimientos en cada cotización, actualizado dentro de la transacción financiera.
 - Transacción corta y atómica; no hacer llamadas externas dentro de ella.
 - Medir p95 en cotización/ejecución con 50 clientes concurrentes y al menos 200.000 movimientos.
-- El 4 de diciembre de 2026, en Node 22.23.5/Windows, tres corridas con 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint dieron p95 cotización 132,5-171,2 ms (mediana 146,6 ms) y ejecución 31,3-38,1 ms (mediana 34,4 ms). Todas quedaron bajo 800 ms; la dispersión depende del equipo/carga. SQLite demuestra el corte, no capacidad final para 650.000 inserciones diarias.
+- El 4 de diciembre de 2026, en Node 22.23.5/Windows, tres corridas con 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint dieron p95 cotización 145,8-160,8 ms (mediana 147,8 ms) y ejecución 37,3-44,8 ms (mediana 38,9 ms). Todas quedaron bajo 800 ms; la dispersión depende del equipo/carga. SQLite demuestra el corte, no capacidad final para 650.000 inserciones diarias.
 
 ## Pruebas y entregables
 

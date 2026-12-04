@@ -43,7 +43,7 @@ Node.js 22, HTTP nativo, SQLite (`node:sqlite`) y HTML/CSS/JavaScript en un solo
 
 `npm test` es el comando único de pruebas automatizadas. Axe reportó cero violaciones en 21 reglas. Los pares de contraste principales se calcularon manualmente y pasan AA, con mínimo 4,78:1; JSDOM advierte que no implementa canvas, y la revisión manual con lector de pantalla sigue pendiente. No hay tests automatizados de screenshot/visual regression.
 
-Benchmark 4-dic-2026, Node 22.23.5/Windows: tres corridas con 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint. p95 cotización mediana 146,6 ms (rango 132,5-171,2); ejecución mediana 34,4 ms (rango 31,3-38,1). Todas cumplen 800 ms. Antes del resumen diario, cotización dio p95 1.143,2 ms. Resultados locales variables, no garantía de producción.
+Benchmark 4-dic-2026, Node 22.23.5/Windows: tres corridas con 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint. p95 cotización mediana 147,8 ms (rango 145,8-160,8); ejecución mediana 38,9 ms (rango 37,3-44,8). Todas cumplen 800 ms. Antes del resumen diario, cotización dio p95 1.143,2 ms. Resultados locales variables, no garantía de producción.
 
 ## Documentación de evaluación
 

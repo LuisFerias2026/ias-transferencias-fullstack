@@ -38,16 +38,14 @@ La v1 sumaba una tabla grande con una función sobre la fecha. El corte actualiz
 
 ### Evidencia de rendimiento
 
-Tres corridas locales del 4-dic-2026, Node 22.23.5/Windows, 200.000 movimientos, concurrencia 50 y 250 solicitudes por endpoint: p95 de cotización mediana 146,6 ms (rango 132,5-171,2); ejecución mediana 34,4 ms (rango 31,3-38,1). Todas bajo 800 ms, con variabilidad visible. No extrapolar a producción.
+Tres corridas locales del 4-dic-2026, Node 22.23.5/Windows, 200.000 movimientos, concurrencia 50 y 250 solicitudes por endpoint: p95 de cotización mediana 147,8 ms (rango 145,8-160,8); ejecución mediana 38,9 ms (rango 37,3-44,8). Todas bajo 800 ms, con variabilidad visible. No extrapolar a producción.
 
 ## Límites que debes declarar
 
 - El inicio de la prueba quedó registrado como 15:08:26; no se registraron la hora de fin de la Parte 1 ni la hora de fin total. No se deben inventar.
-- No se proporcionó un sistema de diseño IAS; se usaron tokens CSS locales y controles HTML nativos. La falta de modo offline es deliberada: no se almacenan ni encolan transferencias financieras.
+- No se proporcionó un sistema de diseño IAS; se usaron tokens CSS locales y controles HTML nativos. El flujo requiere conexión y no guarda/encola transferencias offline; el cliente consume `/v1` sin negociación de versiones.
 - No hay pruebas automatizadas de screenshot/visual regression; axe valida el DOM/accesibilidad, no la fidelidad visual ni el render de cada navegador.
 - El timeout de sesión solo bloquea la interfaz; no existe expiración server-side para el token demo.
-- No se proporcionó un sistema de diseño IAS; se usaron tokens CSS locales. El flujo requiere conexión y no persiste/encola transferencias offline por la política de datos financieros.
-- El cliente apunta al contrato `/v1`; no hay negociación ni compatibilidad probada con versiones anteriores o futuras.
 - El evaluado reporta pruebas manuales en Chrome, Firefox (Mozilla) y Edge. Las capturas compartidas muestran el formulario y un resultado aplicado, pero no identifican navegador, versión ni casos por navegador.
 - No se hizo prueba manual con lector de pantalla/ampliador; axe y cálculo de contraste no la sustituyen.
 - Las pruebas HTTP paralelas no equivalen a concurrencia distribuida.
