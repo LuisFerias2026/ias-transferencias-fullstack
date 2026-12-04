@@ -13,7 +13,7 @@ Corte vertical demostrativo para cotizar y ejecutar transferencias entre cuentas
 - `npm run a11y` ejecuta axe-core contra el formulario (WCAG 2.0/2.1/2.2 A y AA).
 - `npm run lint` ejecuta ESLint.
 - `npm run format:check` verifica formato con Prettier; `npm run format` lo aplica.
-- `.github/workflows/ci.yml` corre tests, lint, formato y axe en push/PR a `main`.
+- `.github/workflows/ci.yml` está configurado para correr tests, lint, formato y axe en push/PR a `main`. GitHub informó que hosted runners están deshabilitados para este repositorio; el job falló antes de ejecutar steps. Un administrador debe habilitarlos o registrar un runner self-hosted.
 - `npm run bench` genera 200.000 movimientos y mide 250 solicitudes por endpoint en lotes de 50 concurrentes.
 
 La base de datos se crea en `data/ias.sqlite`; se cambia con `DB_PATH`. Cotizar no escribe en SQLite: el id opaco y sus claims viven en memoria del proceso durante 120 s; el min-heap limpia expiraciones sin recorrer el mapa entero. Tras reinicio o cambio de instancia, solicita otra cotización.

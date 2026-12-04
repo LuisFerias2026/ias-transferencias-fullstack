@@ -152,7 +152,7 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 - **Alternativas consideradas:** revisión manual únicamente (rápida pero inconsistente); ESLint/Prettier y workflow CI con checks repetibles (requiere configuración); snapshots visuales con Playwright (mayor cobertura, pero no se logró un runner de navegador funcional en el entorno).
 - **Decisión:** agregar `npm run lint`, `npm run format:check` y GitHub Actions para `npm test`, lint, formato y axe. No añadir snapshots visuales sin un runner validado.
 - **Por qué:** fija gates de calidad repetibles en cada push/PR y evita afirmar cobertura visual que no se ejecutó.
-- **Consecuencias y trade-offs:** CI verifica reglas, tests DOM/HTTP y axe; no demuestra layout visual real, lector de pantalla ni compatibilidad navegador end-to-end.
+- **Consecuencias y trade-offs:** CI está configurado para reglas, tests DOM/HTTP y axe, pero la corrida del 4-dic-2026 falló antes de ejecutar steps porque el administrador deshabilitó hosted runners para este repositorio. Requiere que se habiliten hosted runners o registrar un self-hosted runner. Aunque CI ejecute, no demuestra layout visual real, lector de pantalla ni compatibilidad navegador end-to-end.
 - **Dónde se ve:** `eslint.config.js`, `.prettierrc.json`, `package.json` y `.github/workflows/ci.yml`.
 
 ## Lo que dejé fuera y por qué
