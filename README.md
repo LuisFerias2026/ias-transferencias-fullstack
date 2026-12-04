@@ -48,6 +48,7 @@ Benchmark 4-dic-2026, Node 22.23.5/Windows: tres corridas con 200.000 movimiento
 - [INCIDENTE.md](INCIDENTE.md): análisis del doble débito de la v1.
 - [RIESGOS.md](RIESGOS.md): probabilidad, impacto, mitigación y verificación.
 - [GUIA-EXTENSION.md](GUIA-EXTENSION.md): pasos para agregar el tope diario por cliente en ambas capas.
+- [SUSTENTACION.md](SUSTENTACION.md): estructura de 30 minutos, decisiones críticas y límites del corte.
 
 ## Limitaciones
 

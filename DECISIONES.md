@@ -114,10 +114,12 @@ Inicio: 15:08:26 · Fin de la Parte 1: no registrado · Fin: no registrado
 - **Consecuencias y trade-offs:** al expirar no se persiste información ni se reintenta automáticamente; el usuario debe verificar movimientos. El temporizador solo bloquea el cliente del prototipo; no existe sesión server-side que expire. Producción debe revocar/expirar token y sesión en servidor.
 - **Dónde se ve:** `public/app.js` (`expireSession`, temporizador) y `public/index.html`.
 
-### D-12 Modelos de asistencia
+### D-12 Herramientas y modelos de IA
 - **Tema:** proceso
-- **Modelos usados:** Claude y Fusion, según los nombres indicados por el evaluado para los modelos seleccionados.
-- **Versiones exactas:** no registradas.
+- **Herramientas usadas:** GitHub Copilot para asistencia durante desarrollo; Claude Code para una auditoría externa compartida por el evaluado.
+- **Modelos reportados dentro de Copilot:** Claude y Fusion, según los nombres indicados por el evaluado.
+- **Versiones exactas e identificadores de sesión:** no registrados.
+- **Alcance:** el evaluado debe entender y defender el código y las decisiones; la asistencia no reemplaza la sustentación individual.
 
 ## Lo que dejé fuera y por qué
 
