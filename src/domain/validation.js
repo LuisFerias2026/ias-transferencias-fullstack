@@ -13,10 +13,15 @@ export function validateTransferInput(input) {
 
   const { cuentaOrigen, cuentaDestino, monto, descripcion = '' } = input;
   if (
-    typeof cuentaOrigen !== 'string' || !/^\d{11}$/.test(cuentaOrigen) ||
-    typeof cuentaDestino !== 'string' || !/^\d{11}$/.test(cuentaDestino) ||
-    cuentaOrigen === cuentaDestino || !Number.isSafeInteger(monto) ||
-    monto < 1_000 || monto > 20_000_000 || typeof descripcion !== 'string' ||
+    typeof cuentaOrigen !== 'string' ||
+    !/^\d{11}$/.test(cuentaOrigen) ||
+    typeof cuentaDestino !== 'string' ||
+    !/^\d{11}$/.test(cuentaDestino) ||
+    cuentaOrigen === cuentaDestino ||
+    !Number.isSafeInteger(monto) ||
+    monto < 1_000 ||
+    monto > 20_000_000 ||
+    typeof descripcion !== 'string' ||
     descripcion.length > 40
   ) {
     throw new AppError(400, 'DATOS_INVALIDOS', 'Revisa las cuentas, el monto y la descripción.');

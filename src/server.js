@@ -23,7 +23,8 @@ async function readJson(request) {
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > 16_384) throw new AppError(400, 'DATOS_INVALIDOS', 'La solicitud excede el tamaño permitido.');
+    if (size > 16_384)
+      throw new AppError(400, 'DATOS_INVALIDOS', 'La solicitud excede el tamaño permitido.');
     chunks.push(chunk);
   }
   try {
@@ -39,7 +40,10 @@ function setSecurityHeaders(response) {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Referrer-Policy', 'no-referrer');
   response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  response.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  );
 }
 
 function getIdentity(request) {
@@ -69,7 +73,7 @@ export function createAppServer(db) {
     setSecurityHeaders(response);
     try {
       const url = new URL(request.url, 'http://localhost');
-      if (request.method === 'GET' && await serveStatic(url.pathname, response)) return;
+      if (request.method === 'GET' && (await serveStatic(url.pathname, response))) return;
 
       const identity = getIdentity(request);
       const input = await readJson(request);
@@ -82,13 +86,19 @@ export function createAppServer(db) {
         sendJson(response, 201, result);
         return;
       }
-      sendJson(response, 404, { codigo: 'NO_ENCONTRADO', mensaje: 'No encontramos esa operación.' });
+      sendJson(response, 404, {
+        codigo: 'NO_ENCONTRADO',
+        mensaje: 'No encontramos esa operación.'
+      });
     } catch (error) {
       if (error instanceof AppError) {
         sendJson(response, error.status, { codigo: error.code, mensaje: error.message });
         return;
       }
-      sendJson(response, 500, { codigo: 'ERROR_INTERNO', mensaje: 'No pudimos completar la operación. Inténtalo más tarde.' });
+      sendJson(response, 500, {
+        codigo: 'ERROR_INTERNO',
+        mensaje: 'No pudimos completar la operación. Inténtalo más tarde.'
+      });
     }
   });
 }
@@ -97,5 +107,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const db = createDatabase();
   seedDatabase(db);
   const port = Number(process.env.PORT ?? 3000);
-  createAppServer(db).listen(port, () => process.stdout.write(`Servidor listo en http://localhost:${port}\n`));
+  createAppServer(db).listen(port, () =>
+    process.stdout.write(`Servidor listo en http://localhost:${port}\n`)
+  );
 }

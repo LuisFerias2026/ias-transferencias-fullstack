@@ -12,7 +12,10 @@ const validInput = {
 test('acepta los límites de monto y descripción', () => {
   assert.equal(validateTransferInput({ ...validInput, monto: 1000 }).monto, 1000);
   assert.equal(validateTransferInput({ ...validInput, monto: 20_000_000 }).monto, 20_000_000);
-  assert.equal(validateTransferInput({ ...validInput, descripcion: 'x'.repeat(40) }).descripcion.length, 40);
+  assert.equal(
+    validateTransferInput({ ...validInput, descripcion: 'x'.repeat(40) }).descripcion.length,
+    40
+  );
 });
 
 test('rechaza monto fuera de rango, fraccionario, descripción larga y cuentas iguales', () => {
@@ -23,8 +26,9 @@ test('rechaza monto fuera de rango, fraccionario, descripción larga y cuentas i
     { ...validInput, descripcion: 'x'.repeat(41) },
     { ...validInput, cuentaDestino: validInput.cuentaOrigen }
   ]) {
-    assert.throws(() => validateTransferInput(input), (error) =>
-      error instanceof AppError && error.code === 'DATOS_INVALIDOS'
+    assert.throws(
+      () => validateTransferInput(input),
+      (error) => error instanceof AppError && error.code === 'DATOS_INVALIDOS'
     );
   }
 });

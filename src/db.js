@@ -6,7 +6,16 @@ export const SAMPLE_ACCOUNTS = [
   ['40011223344', 'Ahorros', 'Marta Lucía Restrepo', 'CC', '43512887', 25_400_000, 'ACTIVA', 1],
   ['40011223345', 'Corriente', 'Marta Lucía Restrepo', 'CC', '43512887', 3_100_000, 'ACTIVA', 0],
   ['40055667788', 'Ahorros', 'Jhon Fredy Cardona', 'CC', '71890334', 1_002_000, 'ACTIVA', 0],
-  ['40099887766', 'Ahorros', 'Distribuciones El Poblado SAS', 'NIT', '9004561234', 150_000_000, 'ACTIVA', 0],
+  [
+    '40099887766',
+    'Ahorros',
+    'Distribuciones El Poblado SAS',
+    'NIT',
+    '9004561234',
+    150_000_000,
+    'ACTIVA',
+    0
+  ],
   ['40033445566', 'Ahorros', 'Ana Isabel Zapata', 'CC', '1036554210', 800_000, 'BLOQUEADA', 0],
   ['40077665544', 'Ahorros', 'Carlos Mario Vélez', 'CC', '98765432', 5_000_000, 'ACTIVA', 1]
 ];
@@ -75,7 +84,8 @@ export function createDatabase(filePath = process.env.DB_PATH ?? 'data/ias.sqlit
       WHERE clave_idempotencia IS NOT NULL;
   `);
 
-  const schemaVersion = db.prepare('SELECT version FROM schema_meta WHERE id = 1').get()?.version ?? 0;
+  const schemaVersion =
+    db.prepare('SELECT version FROM schema_meta WHERE id = 1').get()?.version ?? 0;
   if (schemaVersion < 1) {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -97,10 +107,12 @@ export function createDatabase(filePath = process.env.DB_PATH ?? 'data/ias.sqlit
           DO UPDATE SET monto_total = monto_total + excluded.monto_total;
         END;
       `);
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO schema_meta (id, version) VALUES (1, 1)
         ON CONFLICT(id) DO UPDATE SET version = excluded.version
-      `).run();
+      `
+      ).run();
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');
@@ -128,7 +140,15 @@ export function seedDatabase(db) {
       VALUES (?, ?, ?, ?, ?, ?, 0, ?, 'APLICADA')
     `);
     for (const [id, date, source, destination, amount] of SAMPLE_TRANSFERS) {
-      insertTransfer.run(id, date, colombiaDateKey(new Date(date)), source, destination, amount, amount);
+      insertTransfer.run(
+        id,
+        date,
+        colombiaDateKey(new Date(date)),
+        source,
+        destination,
+        amount,
+        amount
+      );
     }
     db.exec('COMMIT');
   } catch (error) {

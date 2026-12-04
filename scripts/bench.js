@@ -55,11 +55,13 @@ async function measure(items, operation) {
   const samples = [];
   for (let offset = 0; offset < items.length; offset += concurrentUsers) {
     const batch = items.slice(offset, offset + concurrentUsers);
-    const results = await Promise.all(batch.map(async (item) => {
-      const start = performance.now();
-      await operation(item);
-      return performance.now() - start;
-    }));
+    const results = await Promise.all(
+      batch.map(async (item) => {
+        const start = performance.now();
+        await operation(item);
+        return performance.now() - start;
+      })
+    );
     samples.push(...results);
   }
   samples.sort((left, right) => left - right);
@@ -71,7 +73,9 @@ async function measure(items, operation) {
 }
 
 function report(label, result) {
-  process.stdout.write(`${label}: p50 ${result.p50.toFixed(1)} ms; p95 ${result.p95.toFixed(1)} ms; p99 ${result.p99.toFixed(1)} ms\n`);
+  process.stdout.write(
+    `${label}: p50 ${result.p50.toFixed(1)} ms; p95 ${result.p95.toFixed(1)} ms; p99 ${result.p99.toFixed(1)} ms\n`
+  );
 }
 
 try {
@@ -86,25 +90,35 @@ try {
     (input) => postJson('/v1/transferencias/cotizacion', input)
   );
 
-  const executionInputs = await Promise.all(Array.from({ length: requestCount }, async (_, index) => {
-    const input = {
-      cuentaOrigen: String(50_000_000_000 + index),
-      cuentaDestino: '40055667788',
-      monto: 1000,
-      descripcion: 'benchmark'
-    };
-    const quote = await postJson('/v1/transferencias/cotizacion', input);
-    return { ...input, cotizacionId: quote.cotizacionId, key: `bench-execution-${String(index).padStart(6, '0')}` };
-  }));
+  const executionInputs = await Promise.all(
+    Array.from({ length: requestCount }, async (_, index) => {
+      const input = {
+        cuentaOrigen: String(50_000_000_000 + index),
+        cuentaDestino: '40055667788',
+        monto: 1000,
+        descripcion: 'benchmark'
+      };
+      const quote = await postJson('/v1/transferencias/cotizacion', input);
+      return {
+        ...input,
+        cotizacionId: quote.cotizacionId,
+        key: `bench-execution-${String(index).padStart(6, '0')}`
+      };
+    })
+  );
   const executionMetrics = await measure(executionInputs, ({ key, ...input }) =>
     postJson('/v1/transferencias', input, { 'Idempotency-Key': key })
   );
 
-  process.stdout.write(`Movimientos: ${rowCount}; concurrencia: ${concurrentUsers}; solicitudes por endpoint: ${requestCount}\n`);
+  process.stdout.write(
+    `Movimientos: ${rowCount}; concurrencia: ${concurrentUsers}; solicitudes por endpoint: ${requestCount}\n`
+  );
   report('Cotización', quoteMetrics);
   report('Ejecución', executionMetrics);
   const passes = quoteMetrics.p95 <= 800 && executionMetrics.p95 <= 800;
-  process.stdout.write(`Meta p95 <= 800 ms en ambos endpoints: ${passes ? 'CUMPLE' : 'NO CUMPLE'}\n`);
+  process.stdout.write(
+    `Meta p95 <= 800 ms en ambos endpoints: ${passes ? 'CUMPLE' : 'NO CUMPLE'}\n`
+  );
   if (!passes) process.exitCode = 1;
 } finally {
   await new Promise((resolve) => server.close(resolve));
