@@ -1,0 +1,24 @@
+# Riesgos técnicos
+
+Las probabilidades son cualitativas para el corte propuesto; deben revisarse con resultados de pruebas. Impacto considera pérdida financiera, exposición de datos o incumplimiento del requisito.
+
+| Riesgo | Probabilidad | Impacto | Mitigación | Verificación |
+|---|---|---|---|---|
+| Doble ejecución por timeout/reintento o doble clic | Alta | Crítico | Clave idempotente estable, restricción única y resultado persistido junto con la transferencia. | Reintento después de perder respuesta y dos POST concurrentes con la misma clave; una sola transferencia. |
+| Sobregiro o saldo desincronizado por débitos concurrentes | Media | Crítico | Operación atómica; actualizar saldo con condición de saldo suficiente y comprobar filas afectadas. | Competir con débitos cuya suma excede el saldo; saldo nunca negativo y operación perdedora íntegramente rechazada. |
+| Débito distinto al total que se confirmó | Media | Crítico | Id opaco de cotización expirable, claims en servidor y comparación de usuario, cuentas, monto y costo vigente bajo transacción. | Alterar id/cuerpo, expirar y cambiar estado concurrentemente; nunca se aplica otro total. |
+| Cálculo GMF erróneo en el cruce de 350 UVT o frontera de mes | Media | Alto | Aritmética entera, redondeo explícito, rangos UTC derivados del calendario Colombia y supuestos documentados. | Casos debajo/igual/encima del cupo, cruce parcial, mismo titular y límites UTC/COT. |
+| Latencia/pool degradado con carga de nómina | Alta | Alto | Resumen diario por cuenta actualizado atómicamente, lecturas indexadas y transacciones cortas. | Script repetible con 200.000 filas/50 concurrentes; p95 actual 141,3 ms cotización y 31,8 ms ejecución en el equipo de prueba. |
+| Acceso a cuenta ajena o cuenta bloqueada | Baja | Crítico | Identidad solo desde middleware; validar titular y estados de origen/destino en servidor. | Intentar origen ajeno, destino bloqueado y origen bloqueado; rechazos sin mutaciones ni PII en mensaje. |
+| Exposición de documento, cuenta, token o transferencia | Media | Crítico | Enmascarar, no registrar cuerpos/secretos, no poner datos en URL, `no-store` y sin almacenamiento web. | Inspeccionar logs, red, URL, storage y mensajes; búsqueda automatizada de fixtures sensibles. |
+| Error de accesibilidad o usuario confirma sin comprender costos | Media | Alto | Etiquetas, foco, resumen de GMF/total, errores asociados, teclado y región viva. | Axe automatizado y recorrido manual con teclado/lector de pantalla; registrar límites de automatización. |
+| Se toma la autenticación demo como protección de producción | Media | Alto | Separar middleware y documentar explícitamente que token demo no es IdP real. | Revisar README/configuración y demostrar que identidad del body no altera el principal. |
+| Agotamiento por demasiada generación de datos o benchmark no representativo | Media | Medio | Semilla y script de carga separados, limpiables; declarar entorno y patrón de carga. | Repetir desde base limpia, comprobar conteo y publicar comando, duración y percentiles. |
+| Cotización reutilizada tras un abono de igual valor (doble débito con la misma confirmación) | Media | Crítico | Tabla `cotizaciones_usadas` con clave primaria por hash del token, verificada dentro de la transacción (D-10). | Prueba «una cotización no se puede ejecutar dos veces…» en `test/transfer-service.test.js`. Estado: mitigado en código; falta prueba concurrente. |
+| Sesión de 120 s sin aviso: el usuario pierde la transacción o no sabe si se debitó | Alta | Alto | Aviso a los 90 s, opción para continuar, bloqueo a los 120 s y mensaje de verificar movimientos si había resultado incierto (D-11). | Test con temporizador simulado pasa; revisión manual WCAG 2.2.1 con lector de pantalla pendiente. |
+| Exposición de datos mediante id de cotización | Baja | Alto | Id aleatorio opaco de 256 bits; claims solo en memoria del servidor y SQLite guarda únicamente el hash de ids consumidos. | Test verifica que id no contiene cuenta/documento ni segmentos codificados; cotizar no crea filas SQLite. |
+| Documento completo escrito en logs (ya ocurrió en la v1: `validacion.rechazada documento_titular=…`) | Baja | Alto | El corte no registra request bodies ni documentos; errores son códigos/mensajes seguros. | Prueba HTTP confirma que el error no incluye la cuenta; revisar código de servidor, que no emite logs de request. |
+
+## Criterio de aceptación
+
+No marcar mitigado un riesgo solo porque exista código: conservar resultado de prueba/medición, entorno y limitación. La prueba local con SQLite no demuestra capacidad de producción para 650.000 transferencias nuevas por día.
