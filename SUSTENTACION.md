@@ -4,15 +4,15 @@ Guía de preparación, no libreto para leer. La sustentación debe reflejar lo q
 
 ## Estructura de 30 minutos
 
-| Tiempo | Tema | Qué demostrar |
-|---|---|---|
-| 0-3 min | Problema de negocio | Transferencia confirmada por el cliente, GMF conocido antes de confirmar y doble débito de la v1. |
-| 3-7 min | Arquitectura | Cliente -> API -> reglas -> SQLite; distinguir cotización sin escritura de ejecución transaccional. |
-| 7-13 min | Reglas financieras | Exención, mismo titular, cruce 350 UVT, zona horaria Colombia, saldo y monto confirmado. |
-| 13-19 min | Idempotencia y atomicidad | Retry con misma clave, huella de solicitud, cotización de un solo uso, rollback de débito/crédito/registro. |
-| 19-23 min | Rendimiento | Resumen diario, trigger transaccional, índice/rango y medición repetida. |
-| 23-26 min | Seguridad y accesibilidad | HMAC del principal, id opaco, datos no cacheados, errores asociados, límites del token demo. |
-| 26-30 min | Cambio en vivo y preguntas | Reformular el cambio, localizar regla, implementar lo mínimo, probar y explicar el trade-off. |
+| Tiempo    | Tema                       | Qué demostrar                                                                                               |
+| --------- | -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 0-3 min   | Problema de negocio        | Transferencia confirmada por el cliente, GMF conocido antes de confirmar y doble débito de la v1.           |
+| 3-7 min   | Arquitectura               | Cliente -> API -> reglas -> SQLite; distinguir cotización sin escritura de ejecución transaccional.         |
+| 7-13 min  | Reglas financieras         | Exención, mismo titular, cruce 350 UVT, zona horaria Colombia, saldo y monto confirmado.                    |
+| 13-19 min | Idempotencia y atomicidad  | Retry con misma clave, huella de solicitud, cotización de un solo uso, rollback de débito/crédito/registro. |
+| 19-23 min | Rendimiento                | Resumen diario, trigger transaccional, índice/rango y medición repetida.                                    |
+| 23-26 min | Seguridad y accesibilidad  | HMAC del principal, id opaco, datos no cacheados, errores asociados, límites del token demo.                |
+| 26-30 min | Cambio en vivo y preguntas | Reformular el cambio, localizar regla, implementar lo mínimo, probar y explicar el trade-off.               |
 
 ## Decisiones que debes poder defender
 
@@ -38,12 +38,16 @@ La v1 sumaba una tabla grande con una función sobre la fecha. El corte actualiz
 
 ### Evidencia de rendimiento
 
-Tres corridas locales del 4-dic-2026, Node 22.23.5/Windows, 200.000 movimientos, concurrencia 50 y 250 solicitudes por endpoint: p95 de cotización mediana 370,4 ms (rango 146,3-370,9); ejecución mediana 97,1 ms (rango 41,8-106,1). Todas bajo 800 ms, con variabilidad visible. No extrapolar a producción.
+Tres corridas locales del 4-dic-2026, Node 22.23.5/Windows, 200.000 movimientos, concurrencia 50 y 250 solicitudes por endpoint: p95 de cotización mediana 146,6 ms (rango 132,5-171,2); ejecución mediana 34,4 ms (rango 31,3-38,1). Todas bajo 800 ms, con variabilidad visible. No extrapolar a producción.
 
 ## Límites que debes declarar
 
 - El inicio de la prueba quedó registrado como 15:08:26; no se registraron la hora de fin de la Parte 1 ni la hora de fin total. No se deben inventar.
+- No se proporcionó un sistema de diseño IAS; se usaron tokens CSS locales y controles HTML nativos. La falta de modo offline es deliberada: no se almacenan ni encolan transferencias financieras.
+- No hay pruebas automatizadas de screenshot/visual regression; axe valida el DOM/accesibilidad, no la fidelidad visual ni el render de cada navegador.
 - El timeout de sesión solo bloquea la interfaz; no existe expiración server-side para el token demo.
+- No se proporcionó un sistema de diseño IAS; se usaron tokens CSS locales. El flujo requiere conexión y no persiste/encola transferencias offline por la política de datos financieros.
+- El cliente apunta al contrato `/v1`; no hay negociación ni compatibilidad probada con versiones anteriores o futuras.
 - El evaluado reporta pruebas manuales en Chrome, Firefox (Mozilla) y Edge. Las capturas compartidas muestran el formulario y un resultado aplicado, pero no identifican navegador, versión ni casos por navegador.
 - No se hizo prueba manual con lector de pantalla/ampliador; axe y cálculo de contraste no la sustituyen.
 - Las pruebas HTTP paralelas no equivalen a concurrencia distribuida.

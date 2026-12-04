@@ -28,13 +28,14 @@ Servidor HTTP
   │       POST /v1/transferencias
   ├─ servicios de aplicación: cotizar y ejecutar
   ├─ dominio: GMF y validación de datos
-  └─ acceso a datos: sentencias preparadas, transacción e idempotencia
-            │ transacción atómica y consultas preparadas
+  ├─ puerto/repositorio de transferencias
+  └─ adaptador SQLite: sentencias preparadas y persistencia
+            │ transacción atómica en el servicio de aplicación
             ▼
 SQLite (WAL) + scripts de esquema, datos de ejemplo y carga de rendimiento
 ```
 
-El flujo es navegador -> servidor HTTP -> servicios de aplicación -> reglas de dominio y SQLite. `gmf.js` y `validation.js` mantienen reglas puras; el servicio contiene coordinación y consultas SQL preparadas. Esta implementación prioriza un corte pequeño y deja la extracción de repositorios como evolución si crece el dominio.
+El flujo es navegador -> servidor HTTP -> servicio de aplicación -> reglas de dominio y repositorio -> SQLite. `gmf.js` y `validation.js` mantienen reglas puras; `transfer-service.js` coordina casos de uso/transacciones, y `repositories/sqlite-transfer-repository.js` concentra consultas y mutaciones SQL. Es una separación ligera inspirada en puertos/adaptadores, no un framework hexagonal completo.
 
 ## Modelo de datos
 
@@ -42,6 +43,7 @@ El flujo es navegador -> servidor HTTP -> servicios de aplicación -> reglas de 
 - `transferencias`: id, cuentas origen/destino, monto, GMF, total debitado, descripción, fecha UTC/Colombia, estado y clave idempotente.
 - `debitos_diarios`: resumen por cuenta y fecha Colombia, actualizado por trigger en la misma transacción de cada movimiento aplicado.
 - `cotizaciones_usadas`: hash de cada cotización consumida, con clave primaria para impedir su reutilización.
+- Cuenta y Transferencia se representan como tablas/filas relacionales y DTOs; no hay clases de entidad ni ORM en este corte.
 - Índice para movimientos por origen y fecha (`cuenta_origen`, `fecha_hora`); índice único para clave idempotente.
 - Los datos de prueba se cargan con script repetible. La generación de 200.000 o más movimientos de rendimiento se mantiene separada de la semilla funcional.
 
@@ -87,6 +89,9 @@ La clave idempotente tiene restricción única en base de datos. Una repetición
 - No escribir datos de transferencia en `localStorage`, `sessionStorage`, URL, service worker ni caché HTTP. Configurar `Cache-Control: no-store`.
 - Los claims de cotización viven en memoria por hasta 120 s; el cliente debe volver a cotizar después de reinicio o si la ejecución llega a otra instancia.
 - Formularios con etiquetas, foco visible, errores asociados al campo, región viva, operación completa por teclado y contraste/tamaño legible.
+- No se proporcionó un sistema de diseño IAS ni sus tokens/assets; la interfaz define variables CSS locales y usa controles HTML nativos, por lo que no afirma conformidad con un sistema institucional.
+- Las transferencias requieren conexión al servidor. En offline se muestra un error claro; no se almacena ni encola información financiera porque la política prohíbe persistirla en el navegador.
+- El cliente consume solo el contrato `/v1`; no hay negociación de versiones ni compatibilidad probada con versiones anteriores o futuras.
 - Inactividad transaccional de 120 segundos: el prototipo solo simula el aviso a los 90 segundos y bloqueo en el cliente; el bearer de demostración no es una sesión que el servidor pueda revocar. En producción, el IdP/API deben expirar o revocar sesión/token también en servidor. Si una ejecución pudo aplicarse pero no llegó respuesta, conservar su clave idempotente en memoria y pedir al usuario que consulte movimientos antes de intentar otra.
 
 ## Rendimiento y concurrencia
@@ -95,7 +100,7 @@ La clave idempotente tiene restricción única en base de datos. Una repetición
 - Resumen diario para evitar sumar cientos de miles de movimientos en cada cotización, actualizado dentro de la transacción financiera.
 - Transacción corta y atómica; no hacer llamadas externas dentro de ella.
 - Medir p95 en cotización/ejecución con 50 clientes concurrentes y al menos 200.000 movimientos.
-- El 4 de diciembre de 2026, en Node 22.23.5/Windows, tres corridas con 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint dieron p95 cotización 146,3-370,9 ms (mediana 370,4 ms) y ejecución 41,8-106,1 ms (mediana 97,1 ms). Todas quedaron bajo 800 ms; la dispersión depende del equipo/carga. SQLite demuestra el corte, no capacidad final para 650.000 inserciones diarias.
+- El 4 de diciembre de 2026, en Node 22.23.5/Windows, tres corridas con 200.000 movimientos, 50 concurrentes y 250 solicitudes por endpoint dieron p95 cotización 132,5-171,2 ms (mediana 146,6 ms) y ejecución 31,3-38,1 ms (mediana 34,4 ms). Todas quedaron bajo 800 ms; la dispersión depende del equipo/carga. SQLite demuestra el corte, no capacidad final para 650.000 inserciones diarias.
 
 ## Pruebas y entregables
 

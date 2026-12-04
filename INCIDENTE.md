@@ -8,15 +8,15 @@ El incidente combina degradación de latencia en el servidor/base de datos con u
 
 Las marcas del registro están en UTC; la franja local del reclamo se interpreta en Colombia (UTC-5).
 
-| Evidencia | Lectura |
-|---|---|
-| 16:30Z (11:30 COT): p95 1.180 ms, 2.950 transferencias/min, pool 31/50 | Coincide con inicio de la franja de nómina y la latencia ya supera el timeout del canal en algunas solicitudes. |
-| 17:00Z (12:00 COT): p95 3.870 ms, 3.720/min, pool 50/50 | Saturación del pool junto con degradación severa. |
-| `a1c9`: POST 17:02:11.209Z; timeout a 17:02:14.209Z | El navegador reintenta justo al superar 3 s. |
-| `a1c9`: GMF tarda 2.376 ms; transferencia T-90311 aplicada; respuesta 201 descartada por el cliente | El timeout no canceló ni revirtió la operación del servidor. |
-| `b77e`: mismo origen, destino y monto; GMF tarda 2.606 ms; T-90318 aplicada | Segundo `req` generó una segunda transferencia. Ambas respuestas contienen GMF $1.800 y total $451.800. |
-| `e912`/`f03b`: segundo par de requests; ambos terminan aplicados con monto y total iguales | Repetición del patrón en otro caso. |
-| 20:30Z (15:30 COT): 214 reclamos por doble débito en web y app | Confirma impacto multicanal, aunque el extracto no permite atribuir los 214 casos a una sola sesión. |
+| Evidencia                                                                                           | Lectura                                                                                                         |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 16:30Z (11:30 COT): p95 1.180 ms, 2.950 transferencias/min, pool 31/50                              | Coincide con inicio de la franja de nómina y la latencia ya supera el timeout del canal en algunas solicitudes. |
+| 17:00Z (12:00 COT): p95 3.870 ms, 3.720/min, pool 50/50                                             | Saturación del pool junto con degradación severa.                                                               |
+| `a1c9`: POST 17:02:11.209Z; timeout a 17:02:14.209Z                                                 | El navegador reintenta justo al superar 3 s.                                                                    |
+| `a1c9`: GMF tarda 2.376 ms; transferencia T-90311 aplicada; respuesta 201 descartada por el cliente | El timeout no canceló ni revirtió la operación del servidor.                                                    |
+| `b77e`: mismo origen, destino y monto; GMF tarda 2.606 ms; T-90318 aplicada                         | Segundo `req` generó una segunda transferencia. Ambas respuestas contienen GMF $1.800 y total $451.800.         |
+| `e912`/`f03b`: segundo par de requests; ambos terminan aplicados con monto y total iguales          | Repetición del patrón en otro caso.                                                                             |
+| 20:30Z (15:30 COT): 214 reclamos por doble débito en web y app                                      | Confirma impacto multicanal, aunque el extracto no permite atribuir los 214 casos a una sola sesión.            |
 
 La consulta indicada en el enunciado filtra con `TO_CHAR(fecha_hora, 'YYYY-MM')`, mientras la tabla de 38,2 millones de filas solo tiene índice de clave primaria. Transformar la columna de fecha dificulta usar un índice B-tree de fecha; la suma mensual se vuelve costosa. Hay una advertencia de consulta de 2.371 ms, espera de pool y crecimiento del p95. La franja de nómina multiplica por nueve las transferencias por minuto. Además, `validacion.rechazada req=c310 documento_titular=1036554210` muestra que la v1 escribió un documento completo en logs, un riesgo de privacidad separado del doble débito.
 
